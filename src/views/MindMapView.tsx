@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Crosshair,
+  Maximize2,
+  Minus,
+  Plus,
+  Target,
+  Workflow,
+} from "lucide-react";
+import { elementText } from "@/core/doc";
+import { buildForest } from "@/core/hierarchy";
+import {
+  layoutMindmap,
+  type MindmapCard,
+  type MindmapLayout,
+} from "@/core/mindmap";
+import { useEditorStore } from "@/state/editorStore";
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+const MIN_SCALE = 0.15;
+const MAX_SCALE = 2.5;
+const FIT_PADDING = 72;
+
+function clampScale(value: number): number {
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
+}
+
+function fitTransform(bounds: MindmapLayout["bounds"], size: Size) {
+  if (!size.width || !size.height || !bounds.width || !bounds.height) {
+    return { x: 0, y: 0, scale: 1 };
+  }
+  const scale = clampScale(
+    Math.min(
+      (size.width - FIT_PADDING * 2) / bounds.width,
+      (size.height - FIT_PADDING * 2) / bounds.height,
+    ),
+  );
+  return {
+    x: (size.width - bounds.width * scale) / 2,
+    y: (size.height - bounds.height * scale) / 2,
+    scale,
+  };
+}
+
+function MindmapCardNode({ card }: { card: MindmapCard }) {
+  const selected = useEditorStore((state) =>
+    state.selectedElements.includes(card.id),
+  );
+  const setSelection = useEditorStore((state) => state.setSelection);
+  const toggleCollapsed = useEditorStore((state) => state.toggleCollapsed);
+  const createTopic = useEditorStore((state) => state.createTopic);
+  const setMindmapRoot = useEditorStore((state) => state.setMindmapRoot);
+  const commitElementText = useEditorStore((state) => state.commitElementText);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(card.text);
+
+  const commit = () => {
+    setEditing(false);
+    const next = draft.trim();
+    if (next !== card.text) commitElementText(card.id, next);
+  };
+
+  const cancel = () => {
+    setDraft(card.text);
+    setEditing(false);
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={card.text || "Untitled topic"}
+      onClick={() => setSelection([card.id])}
+      onMouseDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        setDraft(card.text);
+        setEditing(true);
+      }}
+      style={{
+        position: "absolute",
+        left: card.x,
+        top: card.y,
+        width: card.width,
+        height: card.height,
+      }}
+      className={[
+        "group flex cursor-default items-center rounded-xl border px-3 text-sm shadow-[0_8px_20px_rgba(0,0,0,0.28)] outline-none transition-colors focus:ring-2 focus:ring-[#5eead4]/40",
+        card.isRoot
+          ? "border-[#5eead4]/45 bg-[#10312e] text-[#ccfbf1]"
+          : "border-[#2a3342] bg-[#11151d] text-[#dbe2ec]",
+        selected ? "ring-2 ring-[#5eead4]/50" : "",
+      ].join(" ")}
+    >
+      {editing ? (
+        <input
+          autoFocus
+          value={draft}
+          spellCheck={false}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit();
+            }
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+            }
+          }}
+          className="w-full bg-transparent text-sm text-inherit outline-none"
+        />
+      ) : (
+        <span className="line-clamp-2 min-w-0 flex-1 pr-1">
+          {card.text || <span className="text-[#6f7b8d]">Untitled</span>}
+        </span>
+      )}
+
+      <div className="ml-1 flex shrink-0 items-center gap-0.5">
+        {card.hasChildren ? (
+          <button
+            type="button"
+            title={card.collapsed ? "Expand" : "Collapse"}
+            aria-label={card.collapsed ? "Expand" : "Collapse"}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggleCollapsed(card.id);
+            }}
+            className="flex h-6 w-6 items-center justify-center rounded-md text-current opacity-60 transition-opacity hover:bg-white/10 hover:opacity-100"
+          >
+            {card.collapsed ? (
+              <ChevronRight size={13} />
+            ) : (
+              <ChevronDown size={13} />
+            )}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          title="Add child"
+          aria-label="Add child"
+          onClick={(event) => {
+            event.stopPropagation();
+            createTopic(card.id);
+          }}
+          className="flex h-6 w-6 items-center justify-center rounded-md text-current opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-60 group-focus:opacity-100"
+        >
+          <Plus size={13} />
+        </button>
+        {!card.isRoot ? (
+          <button
+            type="button"
+            title="Focus this branch"
+            aria-label="Focus this branch"
+            onClick={(event) => {
+              event.stopPropagation();
+              setMindmapRoot(card.id);
+            }}
+            className="flex h-6 w-6 items-center justify-center rounded-md text-current opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-60 group-focus:opacity-100"
+          >
+            <Target size={13} />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function MindMapView() {
+  const doc = useEditorStore((state) => state.doc);
+  const createTopic = useEditorStore((state) => state.createTopic);
+  const setMindmapRoot = useEditorStore((state) => state.setMindmapRoot);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; y: number; viewX: number; viewY: number } | null>(
+    null,
+  );
+  const [size, setSize] = useState<Size>({ width: 0, height: 0 });
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+
+  const roots = useMemo(() => (doc ? buildForest(doc) : []), [doc]);
+  const storedRoot = doc?.preferences.mindmapRootId ?? null;
+  const layout = useMemo(
+    () => (doc ? layoutMindmap(doc, storedRoot) : null),
+    [doc, storedRoot],
+  );
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect) setSize({ width: rect.width, height: rect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const fit = useCallback(() => {
+    if (layout) setView(fitTransform(layout.bounds, size));
+  }, [layout, size]);
+
+  useEffect(() => {
+    if (!layout || !size.width || !size.height) return;
+    setView(fitTransform(layout.bounds, size));
+    // Only refit when the projection root or available space changes, not on
+    // every text edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout?.rootId, layout?.bounds.width, layout?.bounds.height, size.width, size.height]);
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      if (event.ctrlKey || event.metaKey) {
+        const factor = Math.exp(-event.deltaY * 0.0015);
+        setView((current) => {
+          const scale = clampScale(current.scale * factor);
+          const wx = (px - current.x) / current.scale;
+          const wy = (py - current.y) / current.scale;
+          return { scale, x: px - wx * scale, y: py - wy * scale };
+        });
+      } else {
+        setView((current) => ({
+          ...current,
+          x: current.x - event.deltaX,
+          y: current.y - event.deltaY,
+        }));
+      }
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, []);
+
+  useEffect(() => {
+    const onUp = () => {
+      dragRef.current = null;
+    };
+    window.addEventListener("mouseup", onUp);
+    return () => window.removeEventListener("mouseup", onUp);
+  }, []);
+
+  const cardMap = useMemo(() => {
+    const map = new Map<string, MindmapCard>();
+    for (const card of layout?.cards ?? []) map.set(card.id, card);
+    return map;
+  }, [layout]);
+
+  if (!doc) return null;
+
+  const zoomBy = (factor: number) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const px = rect.width / 2;
+    const py = rect.height / 2;
+    setView((current) => {
+      const scale = clampScale(current.scale * factor);
+      const wx = (px - current.x) / current.scale;
+      const wy = (py - current.y) / current.scale;
+      return { scale, x: px - wx * scale, y: py - wy * scale };
+    });
+  };
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1c222c] bg-[#0e1219] px-4">
+        <Workflow size={16} className="text-[#5eead4]" />
+        <span className="text-sm font-medium text-[#e6eaf2]">Mind map</span>
+
+        {roots.length > 0 ? (
+          <label className="ml-2 flex items-center gap-1.5 text-xs text-[#6f7b8d]">
+            Focus
+            <select
+              value={layout?.rootId ?? ""}
+              onChange={(event) => setMindmapRoot(event.target.value || null)}
+              className="h-8 rounded-lg border border-[#232a36] bg-[#11151d] px-2 text-xs text-[#c3ccda] outline-none focus:border-[#5eead4]/40"
+            >
+              {roots.map((root) => (
+                <option key={root.id} value={root.id}>
+                  {elementText(root.element) || "Untitled"}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={fit}
+            title="Fit to view"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+          >
+            <Maximize2 size={15} />
+          </button>
+          <div className="flex items-center rounded-lg border border-[#232a36] bg-[#11151d]">
+            <button
+              type="button"
+              onClick={() => zoomBy(1 / 1.2)}
+              title="Zoom out"
+              className="flex h-8 w-8 items-center justify-center rounded-l-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+            >
+              <Minus size={14} />
+            </button>
+            <span className="min-w-12 border-x border-[#232a36] px-2 text-center text-xs tabular-nums text-[#c3ccda]">
+              {Math.round(view.scale * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => zoomBy(1.2)}
+              title="Zoom in"
+              className="flex h-8 w-8 items-center justify-center rounded-r-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+            >
+              <Plus size={14} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div
+        ref={containerRef}
+        onMouseDown={(event) => {
+          if (event.button !== 0) return;
+          dragRef.current = {
+            x: event.clientX,
+            y: event.clientY,
+            viewX: view.x,
+            viewY: view.y,
+          };
+        }}
+        onMouseMove={(event) => {
+          const drag = dragRef.current;
+          if (!drag) return;
+          setView({
+            ...view,
+            x: drag.viewX + (event.clientX - drag.x),
+            y: drag.viewY + (event.clientY - drag.y),
+          });
+        }}
+        className="relative min-h-0 flex-1 overflow-hidden"
+        style={{
+          cursor: dragRef.current ? "grabbing" : "grab",
+          backgroundImage:
+            "radial-gradient(circle, rgba(148,163,184,0.16) 1px, transparent 1px)",
+          backgroundSize: `${28 * view.scale}px ${28 * view.scale}px`,
+          backgroundPosition: `${view.x}px ${view.y}px`,
+        }}
+      >
+        {layout ? (
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+              transformOrigin: "0 0",
+            }}
+          >
+            <svg
+              width={layout.bounds.width}
+              height={layout.bounds.height}
+              style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}
+              aria-hidden="true"
+            >
+              {layout.edges.map((edge) => {
+                const from = cardMap.get(edge.from);
+                const to = cardMap.get(edge.to);
+                if (!from || !to) return null;
+                const fx = from.x + from.width;
+                const fy = from.y + from.height / 2;
+                const tx = to.x;
+                const ty = to.y + to.height / 2;
+                const mid = (tx - fx) / 2;
+                return (
+                  <path
+                    key={`${edge.from}-${edge.to}`}
+                    d={`M ${fx} ${fy} C ${fx + mid} ${fy}, ${tx - mid} ${ty}, ${tx} ${ty}`}
+                    fill="none"
+                    stroke="#31405a"
+                    strokeWidth={1.6}
+                  />
+                );
+              })}
+            </svg>
+            {layout.cards.map((card) => (
+              <MindmapCardNode key={card.id} card={card} />
+            ))}
+          </div>
+        ) : (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div className="pointer-events-auto flex max-w-md flex-col items-center rounded-2xl border border-dashed border-[#2a3342] bg-[#0f131a]/90 px-8 py-12 text-center shadow-2xl">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5eead4]/10 text-[#5eead4]">
+                <Crosshair size={22} />
+              </div>
+              <h2 className="text-base font-medium text-[#e6eaf2]">
+                Grow a mind map
+              </h2>
+              <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#8b95a7]">
+                Start with a central topic, then add branches. Every topic is the
+                same object you see on the canvas and in the outline.
+              </p>
+              <button
+                type="button"
+                onClick={() => createTopic(null)}
+                className="mt-5 flex h-9 items-center gap-2 rounded-lg bg-[#5eead4] px-4 text-sm font-semibold text-[#062420] transition-transform hover:-translate-y-0.5"
+              >
+                <Plus size={15} strokeWidth={2.4} />
+                Add a root topic
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

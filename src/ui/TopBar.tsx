@@ -3,17 +3,34 @@ import {
   Check,
   ChevronLeft,
   CloudOff,
+  Download,
+  Frame,
+  ListTree,
   Minus,
   Plus,
   Redo2,
   Undo2,
+  Upload,
+  Workflow,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { newId } from "@/core/ids";
+import type { WorkspaceView } from "@/core/types";
+import { saveDocument } from "@/data/repository";
 import { storageKind } from "@/data/storage";
+import { exportDocument, importDocument } from "@/data/transfer";
 import { flushSave, useEditorStore } from "@/state/editorStore";
 
 interface Props {
   onExit: () => void;
+  onError: (message: string) => void;
 }
+
+const VIEWS: Array<{ id: WorkspaceView; label: string; icon: LucideIcon }> = [
+  { id: "canvas", label: "Canvas", icon: Frame },
+  { id: "outline", label: "Outline", icon: ListTree },
+  { id: "mindmap", label: "Mind map", icon: Workflow },
+];
 
 function useTitleEditor() {
   const title = useEditorStore((state) => state.doc?.title ?? "");
@@ -48,7 +65,10 @@ function useTitleEditor() {
   };
 }
 
-export function TopBar({ onExit }: Props) {
+export function TopBar({ onExit, onError }: Props) {
+  const activeView = useEditorStore(
+    (state) => state.doc?.preferences.activeView ?? "canvas",
+  );
   const zoom = useEditorStore((state) => state.doc?.viewport.zoom ?? 1);
   const canUndo = useEditorStore((state) => state.canUndo);
   const canRedo = useEditorStore((state) => state.canRedo);
@@ -56,10 +76,12 @@ export function TopBar({ onExit }: Props) {
   const saving = useEditorStore((state) => state.saving);
   const savedAt = useEditorStore((state) => state.savedAt);
   const saveError = useEditorStore((state) => state.saveError);
+  const setActiveView = useEditorStore((state) => state.setActiveView);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
   const zoomBy = useEditorStore((state) => state.zoomBy);
   const resetZoom = useEditorStore((state) => state.resetZoom);
+  const [transferring, setTransferring] = useState(false);
 
   const title = useTitleEditor();
 
@@ -73,8 +95,39 @@ export function TopBar({ onExit }: Props) {
           ? { label: "Saved", tone: "text-[#5eead4]" }
           : { label: "All changes saved", tone: "text-[#9aa6b8]" };
 
+  const handleExport = async () => {
+    const doc = useEditorStore.getState().doc;
+    if (!doc || transferring) return;
+    setTransferring(true);
+    try {
+      await exportDocument(doc);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not export board.");
+    } finally {
+      setTransferring(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (transferring) return;
+    setTransferring(true);
+    try {
+      const imported = await importDocument();
+      if (!imported) return;
+      const state = useEditorStore.getState();
+      if (state.doc) await saveDocument(state.doc);
+      const copy = { ...imported, id: newId("doc") };
+      await saveDocument(copy);
+      state.openDoc(copy);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not import board.");
+    } finally {
+      setTransferring(false);
+    }
+  };
+
   return (
-    <header className="z-30 flex h-14 shrink-0 items-center gap-3 border-b border-[#1c222c] bg-[#0e1219] px-3">
+    <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-[#1c222c] bg-[#0e1219] px-3">
       <button
         type="button"
         onClick={onExit}
@@ -82,7 +135,7 @@ export function TopBar({ onExit }: Props) {
         title="Back to library"
       >
         <ChevronLeft size={17} />
-        Library
+        <span className="hidden sm:inline">Library</span>
       </button>
 
       <div className="h-6 w-px bg-[#232a36]" />
@@ -98,12 +151,39 @@ export function TopBar({ onExit }: Props) {
         className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[15px] font-medium text-[#e6eaf2] outline-none transition-colors hover:border-[#232a36] focus:border-[#5eead4]/40 focus:bg-[#11151d]"
       />
 
-      <span className={`hidden items-center gap-1.5 text-xs sm:flex ${status.tone}`}>
+      <div className="flex items-center rounded-lg border border-[#232a36] bg-[#11151d] p-0.5">
+        {VIEWS.map((view) => {
+          const Icon = view.icon;
+          const active = activeView === view.id;
+          return (
+            <button
+              key={view.id}
+              type="button"
+              onClick={() => setActiveView(view.id)}
+              title={`${view.label} view`}
+              aria-pressed={active}
+              className={[
+                "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors",
+                active
+                  ? "bg-[#5eead4]/15 text-[#5eead4]"
+                  : "text-[#9aa6b8] hover:bg-white/5 hover:text-[#e6eaf2]",
+              ].join(" ")}
+            >
+              <Icon size={14} />
+              <span className="hidden lg:inline">{view.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <span
+        className={`hidden items-center gap-1.5 text-xs xl:flex ${status.tone}`}
+      >
         {saveError ? <CloudOff size={13} /> : <Check size={13} />}
         {status.label}
       </span>
 
-      <div className="h-6 w-px bg-[#232a36]" />
+      <div className="hidden h-6 w-px bg-[#232a36] sm:block" />
 
       <div className="flex items-center gap-0.5">
         <button
@@ -126,9 +206,9 @@ export function TopBar({ onExit }: Props) {
         </button>
       </div>
 
-      <div className="h-6 w-px bg-[#232a36]" />
+      <div className="hidden h-6 w-px bg-[#232a36] md:block" />
 
-      <div className="flex items-center rounded-lg border border-[#232a36] bg-[#11151d]">
+      <div className="hidden items-center rounded-lg border border-[#232a36] bg-[#11151d] md:flex">
         <button
           type="button"
           onClick={() => zoomBy(1 / 1.2)}
@@ -155,10 +235,31 @@ export function TopBar({ onExit }: Props) {
         </button>
       </div>
 
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={handleImport}
+          disabled={transferring}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2] disabled:pointer-events-none disabled:opacity-40"
+          title="Import a PlanHub JSON board"
+        >
+          <Upload size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={transferring}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2] disabled:pointer-events-none disabled:opacity-40"
+          title="Export this board as JSON"
+        >
+          <Download size={15} />
+        </button>
+      </div>
+
       <button
         type="button"
         onClick={flushSave}
-        className="hidden h-8 items-center gap-1.5 rounded-lg border border-[#232a36] bg-[#11151d] px-3 text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2] md:flex"
+        className="hidden h-8 items-center gap-1.5 rounded-lg border border-[#232a36] bg-[#11151d] px-3 text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2] lg:flex"
         title={`Save now (Ctrl+S) · ${storageKind}`}
       >
         Save

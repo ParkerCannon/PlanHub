@@ -39,3 +39,9 @@ export const TEXT_COLORS: ColorSwatch[] = [
 export const defaultShapeColor = SHAPE_COLORS[0];
 export const defaultStickyColor = STICKY_COLORS[0];
 export const defaultTextColor = TEXT_COLORS[0];
+
+export const defaultFrameColor = {
+  fill: "rgba(148,163,184,0.055)",
+  stroke: "#3a4557",
+  text: "#9aa6b8",
+};

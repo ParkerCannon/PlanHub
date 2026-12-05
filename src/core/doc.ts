@@ -1,5 +1,6 @@
 import { newId } from "@/core/ids";
 import {
+  defaultFrameColor,
   defaultShapeColor,
   defaultStickyColor,
   defaultTextColor,
@@ -7,15 +8,23 @@ import {
 import type {
   CanvasElement,
   Doc,
+  DocPreferences,
+  FrameElement,
   ShapeElement,
   ShapeKind,
   StickyElement,
   TextElement,
+  WorkspaceView,
 } from "@/core/types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
+
+export const DEFAULT_PREFERENCES: DocPreferences = {
+  activeView: "canvas",
+  mindmapRootId: null,
+};
 
 export function createDocument(title = "Untitled board"): Doc {
   const now = Date.now();
@@ -28,6 +37,7 @@ export function createDocument(title = "Untitled board"): Doc {
     collections: {},
     records: {},
     viewport: { ...DEFAULT_VIEWPORT },
+    preferences: { ...DEFAULT_PREFERENCES },
     createdAt: now,
     updatedAt: now,
   };
@@ -100,6 +110,33 @@ export function createText(x: number, y: number): TextElement {
   };
 }
 
+export function createFrame(x: number, y: number): FrameElement {
+  return {
+    id: newId("frame"),
+    type: "frame",
+    x,
+    y,
+    width: 640,
+    height: 420,
+    rotation: 0,
+    z: 0,
+    title: "Frame",
+    fill: defaultFrameColor.fill,
+    stroke: defaultFrameColor.stroke,
+    titleColor: defaultFrameColor.text,
+  };
+}
+
 export function elementText(el: CanvasElement): string {
-  return el.text;
+  return el.type === "frame" ? el.title : el.text;
+}
+
+export function isEditableText(el: CanvasElement): boolean {
+  return el.type !== "frame";
+}
+
+export function defaultTitleForView(view: WorkspaceView): string {
+  if (view === "outline") return "Outline";
+  if (view === "mindmap") return "Mind map";
+  return "Canvas";
 }

@@ -11,13 +11,18 @@ const FONT_FAMILY =
   "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 export function TextEditorOverlay({ el, viewport }: Props) {
-  const [value, setValue] = useState(el.text);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const zoom = viewport.zoom;
+  const isFrame = el.type === "frame";
   const isSticky = el.type === "sticky";
   const isText = el.type === "text";
-  const padding = isSticky ? 14 : isText ? 4 : 12;
-  const color = el.type === "text" ? el.color : el.textColor;
+  const [value, setValue] = useState(isFrame ? el.title : el.text);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const zoom = viewport.zoom;
+  const padding = isFrame ? 12 : isSticky ? 14 : isText ? 4 : 12;
+  const color = isFrame
+    ? el.titleColor
+    : el.type === "text"
+      ? el.color
+      : el.textColor;
 
   useEffect(() => {
     const node = ref.current;
@@ -41,7 +46,7 @@ export function TextEditorOverlay({ el, viewport }: Props) {
     }
     const height =
       isText && ref.current ? ref.current.scrollHeight / zoom : undefined;
-    state.commitElementText(el.id, value, height);
+    state.commitElementText(el.id, isFrame ? value.trim() : value, height);
     state.setEditingId(null);
   };
 
@@ -67,25 +72,36 @@ export function TextEditorOverlay({ el, viewport }: Props) {
           event.preventDefault();
           finish();
         }
-        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        if (
+          (isFrame && event.key === "Enter") ||
+          (event.key === "Enter" && (event.ctrlKey || event.metaKey))
+        ) {
           event.preventDefault();
           finish();
         }
       }}
       style={{
         position: "absolute",
-        left: viewport.x + el.x * zoom,
-        top: viewport.y + el.y * zoom,
-        width: el.width * zoom,
-        height: isText ? undefined : el.height * zoom,
+        left: isFrame
+          ? viewport.x + (el.x + 16) * zoom
+          : viewport.x + el.x * zoom,
+        top: isFrame
+          ? viewport.y + (el.y + 8) * zoom
+          : viewport.y + el.y * zoom,
+        width: isFrame ? Math.max(40, el.width - 32) * zoom : el.width * zoom,
+        height: isFrame
+          ? Math.max(26, 18 * zoom)
+          : isText
+            ? undefined
+            : el.height * zoom,
         minHeight: isText ? el.fontSize * zoom * 1.4 : undefined,
-        padding: padding * zoom,
+        padding: isFrame ? 2 * zoom : padding * zoom,
         fontFamily: FONT_FAMILY,
-        fontSize: el.fontSize * zoom,
+        fontSize: (isFrame ? 13 : el.fontSize) * zoom,
         lineHeight: 1.3,
-        fontWeight: el.type === "text" && el.bold ? 700 : 400,
+        fontWeight: isFrame || (el.type === "text" && el.bold) ? 700 : 400,
         color,
-        textAlign: el.type === "text" ? "left" : "center",
+        textAlign: isText ? "left" : isFrame ? "left" : "center",
         background: "transparent",
         border: "none",
         outline: "none",

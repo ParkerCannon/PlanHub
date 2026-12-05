@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Ellipse, Group, Line, Rect, Text } from "react-konva";
 import type {
   CanvasElement,
+  FrameElement,
   ShapeElement,
   StickyElement,
   TextElement,
@@ -135,6 +136,36 @@ function TextNode({ el }: { el: TextElement }) {
   );
 }
 
+function FrameNode({ el }: { el: FrameElement }) {
+  return (
+    <Group id={el.id} x={el.x} y={el.y} rotation={el.rotation}>
+      <Rect
+        width={el.width}
+        height={el.height}
+        fill={el.fill}
+        stroke={el.stroke}
+        strokeWidth={1.5}
+        cornerRadius={16}
+        dash={[10, 7]}
+        perfectDrawEnabled={false}
+      />
+      <Text
+        x={16}
+        y={12}
+        width={Math.max(40, el.width - 32)}
+        text={el.title || "Frame"}
+        fill={el.titleColor}
+        fontSize={13}
+        fontStyle="bold"
+        fontFamily={FONT_FAMILY}
+        wrap="none"
+        ellipsis
+        listening={false}
+      />
+    </Group>
+  );
+}
+
 function ElementNodeInner({ el }: { el: CanvasElement }) {
   switch (el.type) {
     case "shape":
@@ -143,6 +174,8 @@ function ElementNodeInner({ el }: { el: CanvasElement }) {
       return <StickyNode el={el} />;
     case "text":
       return <TextNode el={el} />;
+    case "frame":
+      return <FrameNode el={el} />;
   }
 }
 

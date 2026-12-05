@@ -17,6 +17,22 @@ export interface Rect {
 
 export type ShapeKind = "rect" | "ellipse" | "diamond";
 
+/** The projection currently shown in the editor. */
+export type WorkspaceView = "canvas" | "outline" | "mindmap";
+
+/**
+ * Optional position of an element inside the document tree.
+ *
+ * - `hierarchy` absent → the element only exists on the canvas.
+ * - `parentId: null` → a root topic.
+ * - `parentId: "<id>"` → a child of that element.
+ */
+export interface ElementHierarchy {
+  parentId: ElementId | null;
+  order: number;
+  collapsed?: boolean;
+}
+
 export interface BaseElement {
   id: ElementId;
   x: number;
@@ -24,6 +40,13 @@ export interface BaseElement {
   rotation: number;
   z: number;
   locked?: boolean;
+  /** Present only for elements participating in the outline/mind-map tree. */
+  hierarchy?: ElementHierarchy;
+  tags?: string[];
+  /** Elements sharing a group id move and select together on the canvas. */
+  groupId?: string;
+  /** Long-form personal notes, shown in the inspector. */
+  note?: string;
 }
 
 export interface ShapeElement extends BaseElement {
@@ -59,7 +82,25 @@ export interface TextElement extends BaseElement {
   bold?: boolean;
 }
 
-export type CanvasElement = ShapeElement | StickyElement | TextElement;
+/**
+ * A spatial container. Frames live only on the canvas and are intentionally
+ * excluded from outline and mind-map projections.
+ */
+export interface FrameElement extends BaseElement {
+  type: "frame";
+  width: number;
+  height: number;
+  title: string;
+  fill: string;
+  stroke: string;
+  titleColor: string;
+}
+
+export type CanvasElement =
+  | ShapeElement
+  | StickyElement
+  | TextElement
+  | FrameElement;
 
 export interface Edge {
   id: EdgeId;
@@ -97,6 +138,12 @@ export interface Viewport {
   zoom: number;
 }
 
+export interface DocPreferences {
+  activeView: WorkspaceView;
+  /** Root used by the mind-map projection; null means the first root. */
+  mindmapRootId: ElementId | null;
+}
+
 export interface Doc {
   id: string;
   title: string;
@@ -106,6 +153,7 @@ export interface Doc {
   collections: Record<CollectionId, Collection>;
   records: Record<RecordId, DataRecord>;
   viewport: Viewport;
+  preferences: DocPreferences;
   createdAt: number;
   updatedAt: number;
 }

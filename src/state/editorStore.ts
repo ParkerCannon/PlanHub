@@ -7,8 +7,15 @@ import {
   type Patch,
 } from "immer";
 import { create } from "zustand";
-import { nextZ } from "@/core/doc";
+import { createFrame, createSticky, nextZ } from "@/core/doc";
 import { clamp } from "@/core/geometry";
+import {
+  createsCycle,
+  demoteTarget,
+  nextOrder,
+  promoteTarget,
+  reorderSiblings,
+} from "@/core/hierarchy";
 import { newId } from "@/core/ids";
 import type {
   CanvasElement,
@@ -17,6 +24,7 @@ import type {
   Tool,
   Vec,
   Viewport,
+  WorkspaceView,
 } from "@/core/types";
 import { saveDocument } from "@/data/repository";
 
@@ -61,11 +69,18 @@ export interface EditorState {
   zoomBy: (factor: number) => void;
   resetZoom: () => void;
   setDocTitle: (title: string) => void;
+  setActiveView: (view: WorkspaceView) => void;
+  setMindmapRoot: (id: string | null) => void;
   addElement: (
     element: CanvasElement,
     options?: { select?: boolean; edit?: boolean },
   ) => void;
+  addElements: (
+    elements: CanvasElement[],
+    options?: { select?: boolean },
+  ) => void;
   patchElements: (patches: Record<string, Record<string, unknown>>) => void;
+  updateElement: (id: string, patch: Record<string, unknown>) => void;
   commitElementText: (id: string, text: string, height?: number) => void;
   deleteSelection: () => void;
   duplicateSelection: () => void;
@@ -74,6 +89,19 @@ export interface EditorState {
   sendSelectionToBack: () => void;
   addEdge: (from: string, to: string) => void;
   updateEdge: (id: string, patch: Partial<Omit<Edge, "id">>) => void;
+  setHierarchy: (id: string, parentId: string | null) => void;
+  removeHierarchy: (id: string) => void;
+  toggleCollapsed: (id: string) => void;
+  setTags: (id: string, tags: string[]) => void;
+  setNote: (id: string, note: string) => void;
+  reorderElement: (id: string, direction: "up" | "down") => void;
+  promoteElement: (id: string) => void;
+  demoteElement: (id: string) => void;
+  createTopic: (parentId: string | null) => void;
+  captureNotes: (texts: string[], origin?: Vec) => void;
+  createFrameFromSelection: () => void;
+  groupSelection: () => void;
+  ungroupSelection: () => void;
   beginGesture: () => void;
   updateElementLive: (id: string, patch: Record<string, unknown>) => void;
   moveElementsLive: (origins: Record<string, Vec>, dx: number, dy: number) => void;
@@ -174,7 +202,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       redoStack = [];
       gestureBase = null;
       set({
-        doc,
+        doc: {
+          ...doc,
+          preferences: doc.preferences ?? {
+            activeView: "canvas",
+            mindmapRootId: null,
+          },
+        },
         tool: "select",
         selectedElements: [],
         selectedEdges: [],
@@ -262,6 +296,28 @@ export const useEditorStore = create<EditorState>((set, get) => {
       });
     },
 
+    setActiveView: (view) => {
+      const doc = get().doc;
+      if (!doc || doc.preferences.activeView === view) return;
+      set({
+        doc: { ...doc, preferences: { ...doc.preferences, activeView: view } },
+        dirty: true,
+        editingId: null,
+        pendingConnector: null,
+      });
+      scheduleSave();
+    },
+
+    setMindmapRoot: (id) => {
+      const doc = get().doc;
+      if (!doc) return;
+      set({
+        doc: { ...doc, preferences: { ...doc.preferences, mindmapRootId: id } },
+        dirty: true,
+      });
+      scheduleSave();
+    },
+
     addElement: (element, options) => {
       commit((draft) => {
         Object.assign(draft.elements, { [element.id]: element });
@@ -270,6 +326,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: options?.select === false ? get().selectedElements : [element.id],
         selectedEdges: [],
         editingId: options?.edit ? element.id : null,
+        pendingConnector: null,
+      });
+    },
+
+    addElements: (elements, options) => {
+      if (!elements.length) return;
+      commit((draft) => {
+        for (const element of elements) {
+          Object.assign(draft.elements, { [element.id]: element });
+        }
+      });
+      set({
+        selectedElements:
+          options?.select === false ? get().selectedElements : elements.map((el) => el.id),
+        selectedEdges: [],
+        editingId: null,
         pendingConnector: null,
       });
     },
@@ -283,10 +355,21 @@ export const useEditorStore = create<EditorState>((set, get) => {
       });
     },
 
+    updateElement: (id, patch) => {
+      commit((draft) => {
+        const el = draft.elements[id];
+        if (el) Object.assign(el, patch);
+      });
+    },
+
     commitElementText: (id, text, height) => {
       commit((draft) => {
         const el = draft.elements[id];
         if (!el) return;
+        if (el.type === "frame") {
+          el.title = text || "Frame";
+          return;
+        }
         el.text = text;
         if (height !== undefined && el.type === "text") {
           el.height = Math.max(24, height);
@@ -299,6 +382,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (!selectedElements.length && !selectedEdges.length) return;
       commit((draft) => {
         for (const id of selectedElements) {
+          const removed = draft.elements[id];
+          const fallbackParent = removed?.hierarchy?.parentId ?? null;
+          let order = nextOrder(draft, fallbackParent, id);
+          for (const child of Object.values(draft.elements)) {
+            if (child.hierarchy?.parentId === id) {
+              child.hierarchy.parentId = fallbackParent;
+              child.hierarchy.order = order++;
+            }
+          }
+          if (draft.preferences.mindmapRootId === id) {
+            draft.preferences.mindmapRootId = null;
+          }
           delete draft.elements[id];
           for (const [edgeId, edge] of Object.entries(draft.edges)) {
             if (edge.from === id || edge.to === id) delete draft.edges[edgeId];
@@ -326,6 +421,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
         copy.x += 28;
         copy.y += 28;
         copy.z = z++;
+        delete copy.groupId;
+        if (el.hierarchy) {
+          copy.hierarchy = {
+            parentId: el.hierarchy.parentId,
+            order: nextOrder(doc, el.hierarchy.parentId),
+            collapsed: el.hierarchy.collapsed,
+          };
+        }
         copies.push(copy);
       }
       if (!copies.length) return;
@@ -405,6 +508,265 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commit((draft) => {
         const edge = draft.edges[id];
         if (edge) Object.assign(edge, patch);
+      });
+    },
+
+    setHierarchy: (id, parentId) => {
+      const doc = get().doc;
+      if (!doc) return;
+      const element = doc.elements[id];
+      if (!element || element.type === "frame") return;
+      if (parentId !== null) {
+        const parent = doc.elements[parentId];
+        if (!parent || parent.type === "frame") return;
+        if (createsCycle(doc, id, parentId)) return;
+      }
+      commit((draft) => {
+        const el = draft.elements[id];
+        if (!el || el.type === "frame") return;
+        el.hierarchy = {
+          parentId,
+          order: nextOrder(draft, parentId, id),
+          collapsed: el.hierarchy?.collapsed,
+        };
+      });
+    },
+
+    removeHierarchy: (id) => {
+      const doc = get().doc;
+      if (!doc) return;
+      const element = doc.elements[id];
+      if (!element?.hierarchy) return;
+      commit((draft) => {
+        const el = draft.elements[id];
+        if (!el?.hierarchy) return;
+        const fallbackParent = el.hierarchy.parentId;
+        let order = nextOrder(draft, fallbackParent, id);
+        for (const child of Object.values(draft.elements)) {
+          if (child.hierarchy?.parentId === id) {
+            child.hierarchy.parentId = fallbackParent;
+            child.hierarchy.order = order++;
+          }
+        }
+        if (draft.preferences.mindmapRootId === id) {
+          draft.preferences.mindmapRootId = null;
+        }
+        delete el.hierarchy;
+      });
+    },
+
+    toggleCollapsed: (id) => {
+      commit((draft) => {
+        const hierarchy = draft.elements[id]?.hierarchy;
+        if (hierarchy) hierarchy.collapsed = !hierarchy.collapsed;
+      });
+    },
+
+    setTags: (id, tags) => {
+      const seen = new Set<string>();
+      const normalized: string[] = [];
+      for (const raw of tags) {
+        const tag = raw.trim().replace(/^#/, "");
+        if (!tag) continue;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        normalized.push(tag);
+      }
+      commit((draft) => {
+        const el = draft.elements[id];
+        if (!el) return;
+        if (normalized.length) el.tags = normalized;
+        else delete el.tags;
+      });
+    },
+
+    setNote: (id, note) => {
+      commit((draft) => {
+        const el = draft.elements[id];
+        if (!el) return;
+        if (note.trim()) el.note = note;
+        else delete el.note;
+      });
+    },
+
+    reorderElement: (id, direction) => {
+      commit((draft) => {
+        const updates = reorderSiblings(draft, id, direction);
+        if (!updates) return;
+        for (const update of updates) {
+          const hierarchy = draft.elements[update.id]?.hierarchy;
+          if (hierarchy) hierarchy.order = update.order;
+        }
+      });
+    },
+
+    promoteElement: (id) => {
+      const doc = get().doc;
+      if (!doc) return;
+      const target = promoteTarget(doc, id);
+      if (!target) return;
+      if (target.parentId !== null && createsCycle(doc, id, target.parentId)) {
+        return;
+      }
+      commit((draft) => {
+        const hierarchy = draft.elements[id]?.hierarchy;
+        if (!hierarchy) return;
+        hierarchy.parentId = target.parentId;
+        hierarchy.order = target.order;
+      });
+    },
+
+    demoteElement: (id) => {
+      const doc = get().doc;
+      if (!doc) return;
+      const target = demoteTarget(doc, id);
+      if (!target) return;
+      if (createsCycle(doc, id, target.parentId)) return;
+      commit((draft) => {
+        const hierarchy = draft.elements[id]?.hierarchy;
+        if (!hierarchy) return;
+        hierarchy.parentId = target.parentId;
+        hierarchy.order = target.order;
+      });
+    },
+
+    createTopic: (parentId) => {
+      const doc = get().doc;
+      if (!doc) return;
+
+      let x = 120;
+      let y = 120;
+      if (parentId) {
+        const parent = doc.elements[parentId];
+        if (!parent) return;
+        x = parent.x + parent.width + 80;
+        y = parent.y;
+      } else {
+        let maxBottom = Number.NEGATIVE_INFINITY;
+        for (const el of Object.values(doc.elements)) {
+          if (el.type === "frame") continue;
+          maxBottom = Math.max(maxBottom, el.y + el.height);
+        }
+        if (Number.isFinite(maxBottom)) y = maxBottom + 100;
+      }
+
+      const sticky = createSticky(x, y);
+      sticky.z = nextZ(doc);
+      sticky.hierarchy = {
+        parentId,
+        order: nextOrder(doc, parentId),
+        collapsed: false,
+      };
+
+      commit((draft) => {
+        Object.assign(draft.elements, { [sticky.id]: sticky });
+      });
+      set({
+        selectedElements: [sticky.id],
+        selectedEdges: [],
+        editingId: null,
+      });
+    },
+
+    captureNotes: (texts, origin) => {
+      const cleaned = texts.map((text) => text.trim()).filter(Boolean);
+      if (!cleaned.length) return;
+      const doc = get().doc;
+      if (!doc) return;
+
+      const state = get();
+      const zoom = doc.viewport.zoom;
+      const resolvedOrigin =
+        origin ??
+        {
+          x: (state.stageSize.width / 2 - doc.viewport.x) / zoom - 180,
+          y: (state.stageSize.height / 2 - doc.viewport.y) / zoom - 120,
+        };
+
+      const columns = Math.min(4, Math.max(1, Math.ceil(Math.sqrt(cleaned.length))));
+      const gap = 24;
+      const size = 180;
+      const baseZ = nextZ(doc);
+      const stickies = cleaned.map((text, index) => {
+        const sticky = createSticky(
+          resolvedOrigin.x + (index % columns) * (size + gap),
+          resolvedOrigin.y + Math.floor(index / columns) * (size + gap),
+        );
+        sticky.text = text;
+        sticky.z = baseZ + index;
+        return sticky;
+      });
+
+      commit((draft) => {
+        for (const sticky of stickies) {
+          Object.assign(draft.elements, { [sticky.id]: sticky });
+        }
+      });
+      set({
+        selectedElements: stickies.map((sticky) => sticky.id),
+        selectedEdges: [],
+        editingId: null,
+      });
+    },
+
+    createFrameFromSelection: () => {
+      const { doc, selectedElements } = get();
+      if (!doc) return;
+      const selected = selectedElements
+        .map((id) => doc.elements[id])
+        .filter((element) => element !== undefined);
+      if (!selected.length) return;
+
+      let minX = Number.POSITIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      let minZ = Number.POSITIVE_INFINITY;
+      for (const element of selected) {
+        minX = Math.min(minX, element.x);
+        minY = Math.min(minY, element.y);
+        maxX = Math.max(maxX, element.x + element.width);
+        maxY = Math.max(maxY, element.y + element.height);
+        minZ = Math.min(minZ, element.z);
+      }
+
+      const padding = 40;
+      const frame = createFrame(minX - padding, minY - padding - 20);
+      frame.width = maxX - minX + padding * 2;
+      frame.height = maxY - minY + padding * 2 + 20;
+      frame.z = minZ - 1;
+
+      commit((draft) => {
+        Object.assign(draft.elements, { [frame.id]: frame });
+      });
+      set({
+        selectedElements: [frame.id],
+        selectedEdges: [],
+        editingId: null,
+      });
+    },
+
+    groupSelection: () => {
+      const { doc, selectedElements } = get();
+      if (!doc || selectedElements.length < 2) return;
+      const groupId = newId("group");
+      commit((draft) => {
+        for (const id of selectedElements) {
+          const element = draft.elements[id];
+          if (element) element.groupId = groupId;
+        }
+      });
+    },
+
+    ungroupSelection: () => {
+      const { doc, selectedElements } = get();
+      if (!doc || !selectedElements.length) return;
+      commit((draft) => {
+        for (const id of selectedElements) {
+          const element = draft.elements[id];
+          if (element) delete element.groupId;
+        }
       });
     },
 

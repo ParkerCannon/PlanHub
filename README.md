@@ -7,8 +7,9 @@ Lucidchart, Lucidspark and airfocus into a single, simple workspace for mapping
 ideas, planning projects and turning messy thoughts into structure. It runs
 entirely on your machine — no accounts, no sync, no cloud required.
 
-> Status: **Phase 0 — Foundations.** The unified canvas core is working. The
-> roadmap below describes what comes next.
+> Status: **Phase 2 — Thinking & brainstorming.** The unified canvas core is
+> working, and the same objects are now editable as an outline and a mind map.
+> The roadmap below describes what comes next.
 
 ---
 
@@ -22,18 +23,41 @@ outline, mind map, board, table, timeline, diagram.
 
 ## What works today
 
+**Canvas**
+
 - Infinite, pannable, zoomable canvas with a dot grid
-- Rectangles, ellipses, diamonds, sticky notes and free text
+- Rectangles, ellipses, diamonds, sticky notes, free text and frames
 - Direct manipulation: drag, multi-select (shift-click or marquee), resize
 - Connectors between elements with arrowheads and optional labels
 - Rich color palettes for shapes, notes, text and lines
 - Text editing directly on the canvas (double-click)
+- Grouping (move/select together) and one-key framing of a selection
 - Full undo/redo history with keyboard shortcuts
 - Duplicate, delete, nudge, bring-to-front / send-to-back
+
+**Thinking & structure**
+
+- **Outline view** — a keyboard-first tree editor: `Enter` for siblings,
+  `Tab` / `Shift+Tab` to demote/promote, `Alt+↑/↓` to reorder, `F2` to rename.
+- **Mind map view** — a computed right-facing tree with pan/zoom/fit, per-branch
+  focus, collapse, and inline editing. Layout is derived, never persisted, so
+  canvas positions stay untouched.
+- **Quick capture** (`N`) — dump one idea per line and drop them onto the canvas
+  as sticky notes in one gesture.
+- **Frames** and **groups** for spatial organization.
+- **Tags** and long-form **notes** on any object, editable in the inspector.
+- One object model: a topic is the same element on the canvas, in the outline
+  and in the mind map. Canvas-only elements can join the tree at any time.
+
+**App**
+
 - Board library with search, creation and deletion
+- JSON import/export with native file dialogs in the desktop app and a
+  download/file-picker fallback in the browser
 - Autosave with a visible save status, plus manual save
 - Local persistence through SQLite in the desktop app and an automatic
   `localStorage` fallback in the browser
+- Versioned, validated documents with forward-only schema migration
 
 ## Tech stack
 
@@ -88,6 +112,24 @@ npm run tauri build    # native installer/bundle
 
 ## Keyboard shortcuts
 
+### Views & capture
+
+| Action              | Shortcut        |
+| ------------------- | --------------- |
+| Canvas view         | `1`             |
+| Outline view        | `2`             |
+| Mind map view       | `3`             |
+| Quick capture       | `N`             |
+| Frame selection     | `Ctrl/Cmd + G`  |
+| Group selection     | `Ctrl/Cmd + Shift + G` |
+
+In the outline, use `Enter` for a sibling, `Tab` / `Shift+Tab` to
+demote/promote, `Alt+↑/↓` to reorder, `F2` to rename and `Delete` to remove.
+In the mind map, double-click a card to rename, and use the per-card controls to
+add a child, collapse a branch or focus it.
+
+### Canvas tools
+
 | Action              | Shortcut                         |
 | ------------------- | -------------------------------- |
 | Select tool         | `V`                              |
@@ -115,28 +157,41 @@ Zoom with `Ctrl/Cmd + scroll` (or trackpad pinch) and pan with scroll,
 - In the desktop app they live in a SQLite database managed by the Tauri app.
 - In the browser they are kept in `localStorage`.
 - Documents are serialized as versioned JSON and validated with Zod on load.
+- Older documents are migrated forward automatically when the schema changes.
+- You can export any board to a `.planhub.json` file and import it back later.
 - There is no account system, telemetry or network sync.
+
+## Testing
+
+```bash
+npm run typecheck   # TypeScript
+npm test            # Vitest unit tests (schema, hierarchy, mind-map layout)
+npm run build       # typecheck + production web bundle
+```
+
+CI runs the same checks plus `cargo check` on every push and pull request.
 
 ## Project structure
 
 ```text
 src/
-  canvas/     Konva rendering, selection, text overlay
-  core/       Domain model, geometry, schema, palette, factories
-  data/       Storage adapters (SQLite / localStorage) and repository
+  canvas/     Konva rendering, selection, frames, text overlay
+  core/       Domain model, schema+migration, hierarchy, mind-map layout
+  data/       Storage adapters (SQLite / localStorage), repository, transfer
   state/      Zustand editor store, history, autosave
-  ui/         Toolbar, top bar, inspector
-  views/      Library and Editor screens
+  ui/         Toolbar, top bar, inspector, quick capture
+  views/      Library, Editor, Outline and Mind map views
 src-tauri/    Rust shell, SQLite migrations, Tauri config and icons
 ```
 
 ## Roadmap
 
-1. **Foundations** — model, persistence, canvas core *(current)*
-2. **Thinking & brainstorming** — mind maps, outlines, clustering, quick capture
+1. **Foundations** — model, persistence, canvas core *(done)*
+2. **Thinking & brainstorming** — outlines, mind maps, frames, grouping, quick
+   capture, tags and notes *(current)*
 3. **Planning structure** — boards, tables, timelines, fields and records
-4. **Diagramming depth** — richer shapes, routing, grouping, alignment
-5. **Knowledge & I/O** — import/export (JSON, SVG, PNG, Markdown, CSV, Miro)
+4. **Diagramming depth** — richer shapes, routing, alignment, and templates
+5. **Knowledge & I/O** — import/export (SVG, PNG, Markdown, CSV, Miro)
 6. **AI & polish** — optional local (Ollama) or cloud-assisted thinking
 
 Collaboration and cloud sync are intentionally **out of scope** — this is a

@@ -1,10 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Zap } from "lucide-react";
 import { CanvasStage } from "@/canvas/CanvasStage";
 import type { Tool } from "@/core/types";
 import { flushSave, useEditorStore } from "@/state/editorStore";
 import { Inspector } from "@/ui/Inspector";
+import { QuickCapture } from "@/ui/QuickCapture";
 import { Toolbar } from "@/ui/Toolbar";
 import { TopBar } from "@/ui/TopBar";
+import { MindMapView } from "@/views/MindMapView";
+import { OutlineView } from "@/views/OutlineView";
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: "select",
@@ -19,10 +23,15 @@ const TOOL_KEYS: Record<string, Tool> = {
 
 interface Props {
   onExit: () => void;
+  onError: (message: string) => void;
 }
 
-export function Editor({ onExit }: Props) {
+export function Editor({ onExit, onError }: Props) {
   const doc = useEditorStore((state) => state.doc);
+  const activeView = useEditorStore(
+    (state) => state.doc?.preferences.activeView ?? "canvas",
+  );
+  const [captureOpen, setCaptureOpen] = useState(false);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -33,7 +42,8 @@ export function Editor({ onExit }: Props) {
           tag === "INPUT" ||
           tag === "TEXTAREA" ||
           tag === "SELECT" ||
-          target.isContentEditable
+          target.isContentEditable ||
+          target.closest("[role='dialog']")
         ) {
           return;
         }
@@ -41,6 +51,7 @@ export function Editor({ onExit }: Props) {
 
       const state = useEditorStore.getState();
       if (!state.doc || state.editingId) return;
+      const view = state.doc.preferences.activeView;
 
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -56,26 +67,34 @@ export function Editor({ onExit }: Props) {
         state.redo();
         return;
       }
-      if (mod && key === "d") {
-        event.preventDefault();
-        state.duplicateSelection();
-        return;
-      }
       if (mod && key === "s") {
         event.preventDefault();
         flushSave();
         return;
       }
-      if (mod && key === "a") {
+      if (mod && key === "g") {
+        if (view !== "canvas") return;
         event.preventDefault();
-        state.setSelection(Object.keys(state.doc.elements));
+        if (event.shiftKey) state.ungroupSelection();
+        else state.createFrameFromSelection();
         return;
       }
-      if (mod) return;
+      if (mod) {
+        if (view === "canvas" && key === "d") {
+          event.preventDefault();
+          state.duplicateSelection();
+          return;
+        }
+        if (view === "canvas" && key === "a") {
+          event.preventDefault();
+          state.setSelection(Object.keys(state.doc.elements));
+        }
+        return;
+      }
 
-      if (key === "delete" || key === "backspace") {
+      if (key === "1" || key === "2" || key === "3") {
         event.preventDefault();
-        state.deleteSelection();
+        state.setActiveView(key === "1" ? "canvas" : key === "2" ? "outline" : "mindmap");
         return;
       }
 
@@ -87,20 +106,35 @@ export function Editor({ onExit }: Props) {
         return;
       }
 
-      if (key === "arrowup" || key === "arrowdown" || key === "arrowleft" || key === "arrowright") {
-        event.preventDefault();
-        const step = event.shiftKey ? 10 : 1;
-        const dx =
-          key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
-        const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
-        state.nudgeSelection(dx, dy);
-        return;
-      }
-
-      const tool = TOOL_KEYS[key];
-      if (tool) {
-        event.preventDefault();
-        state.setTool(tool);
+      if (view === "canvas") {
+        if (key === "n") {
+          event.preventDefault();
+          setCaptureOpen(true);
+          return;
+        }
+        if (key === "delete" || key === "backspace") {
+          event.preventDefault();
+          state.deleteSelection();
+          return;
+        }
+        if (
+          key === "arrowup" ||
+          key === "arrowdown" ||
+          key === "arrowleft" ||
+          key === "arrowright"
+        ) {
+          event.preventDefault();
+          const step = event.shiftKey ? 10 : 1;
+          const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+          const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+          state.nudgeSelection(dx, dy);
+          return;
+        }
+        const tool = TOOL_KEYS[key];
+        if (tool) {
+          event.preventDefault();
+          state.setTool(tool);
+        }
       }
     };
 
@@ -118,14 +152,35 @@ export function Editor({ onExit }: Props) {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
-      <TopBar onExit={onExit} />
+      <TopBar onExit={onExit} onError={onError} />
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
-          <CanvasStage />
-          <Toolbar />
+          {activeView === "canvas" ? (
+            <>
+              <CanvasStage />
+              <Toolbar />
+              <button
+                type="button"
+                onClick={() => setCaptureOpen(true)}
+                className="absolute bottom-5 right-5 z-20 flex h-9 items-center gap-2 rounded-full border border-[#2a3342] bg-[#11151d]/95 px-3.5 text-xs text-[#c3ccda] shadow-xl backdrop-blur transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
+                title="Quick capture (N)"
+              >
+                <Zap size={14} className="text-[#5eead4]" />
+                Quick capture
+                <kbd className="rounded border border-[#2a3342] bg-[#0b0e14] px-1.5 py-0.5 font-mono text-[10px] text-[#8b95a7]">
+                  N
+                </kbd>
+              </button>
+            </>
+          ) : activeView === "outline" ? (
+            <OutlineView />
+          ) : (
+            <MindMapView />
+          )}
         </div>
         <Inspector />
       </div>
+      {captureOpen ? <QuickCapture onClose={() => setCaptureOpen(false)} /> : null}
     </div>
   );
 }

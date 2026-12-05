@@ -15,7 +15,7 @@ import {
   normalizeRect,
   rectsIntersect,
 } from "@/core/geometry";
-import type { CanvasElement, Rect as WorldRect, Tool, Vec, Viewport } from "@/core/types";
+import type { CanvasElement, Doc, Rect as WorldRect, Tool, Vec, Viewport } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
 
 type Gesture =
@@ -38,6 +38,20 @@ function isTransformerTarget(node: KonvaNode | null): boolean {
     current = current.getParent();
   }
   return false;
+}
+
+function withGroupMembers(doc: Doc, ids: string[]): string[] {
+  const groupIds = new Set<string>();
+  for (const id of ids) {
+    const groupId = doc.elements[id]?.groupId;
+    if (groupId) groupIds.add(groupId);
+  }
+  if (!groupIds.size) return ids;
+  const result = new Set(ids);
+  for (const element of Object.values(doc.elements)) {
+    if (element.groupId && groupIds.has(element.groupId)) result.add(element.id);
+  }
+  return Array.from(result);
 }
 
 export function CanvasStage() {
@@ -220,18 +234,27 @@ export function CanvasStage() {
         gestureRef.current = null;
         return;
       }
+      const targetIds = withGroupMembers(current, [id]);
       if (event.evt.shiftKey) {
-        const exists = state.selectedElements.includes(id);
-        const next = exists
-          ? state.selectedElements.filter((item) => item !== id)
-          : [...state.selectedElements, id];
+        const allSelected = targetIds.every((targetId) =>
+          state.selectedElements.includes(targetId),
+        );
+        const next = allSelected
+          ? state.selectedElements.filter(
+              (item) => !targetIds.includes(item),
+            )
+          : Array.from(new Set([...state.selectedElements, ...targetIds]));
         state.setSelection(next, []);
-        if (exists) {
+        if (allSelected) {
           gestureRef.current = null;
           return;
         }
-      } else if (!state.selectedElements.includes(id)) {
-        state.setSelection([id], []);
+      } else if (
+        !targetIds.every((targetId) =>
+          state.selectedElements.includes(targetId),
+        )
+      ) {
+        state.setSelection(targetIds, []);
       }
       const ids = useEditorStore.getState().selectedElements;
       const origins: Record<string, Vec> = {};
@@ -311,9 +334,12 @@ export function CanvasStage() {
         if (rect.width > 2 || rect.height > 2) {
           const current = state.doc;
           if (current) {
-            const hits = Object.values(current.elements)
-              .filter((el) => rectsIntersect(elementRect(el), rect))
-              .map((el) => el.id);
+            const hits = withGroupMembers(
+              current,
+              Object.values(current.elements)
+                .filter((el) => rectsIntersect(elementRect(el), rect))
+                .map((el) => el.id),
+            );
             const base = gesture.additive ? state.selectedElements : [];
             state.setSelection(Array.from(new Set([...base, ...hits])), []);
           }

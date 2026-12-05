@@ -1,27 +1,28 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
   Bold,
-  Circle,
   Copy,
-  Diamond,
+  Frame as FrameIcon,
   Minus,
   Plus,
-  Square,
-  StickyNote,
   Trash2,
   Type,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { elementText } from "@/core/doc";
+import type { CanvasElement } from "@/core/types";
+import { useEditorStore } from "@/state/editorStore";
+import { elementIcon, elementLabel } from "@/ui/elementMeta";
 import type { ColorSwatch } from "@/core/palette";
 import {
   SHAPE_COLORS,
   STICKY_COLORS,
   TEXT_COLORS,
 } from "@/core/palette";
-import type { CanvasElement } from "@/core/types";
-import { useEditorStore } from "@/state/editorStore";
 
 function Section({
   title,
@@ -137,24 +138,6 @@ function ActionButton({
   );
 }
 
-function elementIcon(el: CanvasElement): LucideIcon {
-  if (el.type === "sticky") return StickyNote;
-  if (el.type === "text") return Type;
-  if (el.shape === "ellipse") return Circle;
-  if (el.shape === "diamond") return Diamond;
-  return Square;
-}
-
-function elementLabel(el: CanvasElement): string {
-  if (el.type === "sticky") return "Sticky note";
-  if (el.type === "text") return "Text";
-  return el.shape === "rect"
-    ? "Rectangle"
-    : el.shape === "ellipse"
-      ? "Ellipse"
-      : "Diamond";
-}
-
 function EdgeLabelInput({ id, value }: { id: string; value: string }) {
   const updateEdge = useEditorStore((state) => state.updateEdge);
   return (
@@ -173,6 +156,158 @@ function EdgeLabelInput({ id, value }: { id: string; value: string }) {
       }}
       className="w-full rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5 text-xs text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
     />
+  );
+}
+
+function TagsEditor({ el }: { el: CanvasElement }) {
+  const setTags = useEditorStore((state) => state.setTags);
+  const [draft, setDraft] = useState("");
+  const tags = el.tags ?? [];
+
+  const add = () => {
+    const parts = draft
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+    setTags(el.id, [...tags, ...parts]);
+    setDraft("");
+  };
+
+  return (
+    <div className="space-y-2">
+      {tags.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="flex items-center gap-1 rounded-full border border-[#2a3342] bg-[#11151d] py-0.5 pl-2 pr-1 text-[11px] text-[#c3ccda]"
+            >
+              {tag}
+              <button
+                type="button"
+                aria-label={`Remove ${tag}`}
+                onClick={() => setTags(el.id, tags.filter((item) => item !== tag))}
+                className="flex h-4 w-4 items-center justify-center rounded-full text-[#6f7b8d] hover:bg-white/10 hover:text-[#fb7185]"
+              >
+                <X size={10} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <input
+        value={draft}
+        spellCheck={false}
+        placeholder="Add tag…"
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          } else if (
+            event.key === "Backspace" &&
+            draft === "" &&
+            tags.length > 0
+          ) {
+            event.preventDefault();
+            setTags(el.id, tags.slice(0, -1));
+          }
+        }}
+        onBlur={() => {
+          if (draft.trim()) add();
+        }}
+        className="w-full rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5 text-xs text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
+      />
+    </div>
+  );
+}
+
+function NotesEditor({ id, note }: { id: string; note?: string }) {
+  const setNote = useEditorStore((state) => state.setNote);
+  return (
+    <textarea
+      key={`${id}:${note ?? ""}`}
+      defaultValue={note ?? ""}
+      spellCheck={false}
+      placeholder="Context, links, next steps…"
+      onBlur={(event) => setNote(id, event.target.value)}
+      className="h-24 w-full resize-y rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-2 text-xs leading-relaxed text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
+    />
+  );
+}
+
+function StructureSection({ el }: { el: CanvasElement }) {
+  const doc = useEditorStore((state) => state.doc);
+  const setHierarchy = useEditorStore((state) => state.setHierarchy);
+  const removeHierarchy = useEditorStore((state) => state.removeHierarchy);
+  const promoteElement = useEditorStore((state) => state.promoteElement);
+  const demoteElement = useEditorStore((state) => state.demoteElement);
+  const createTopic = useEditorStore((state) => state.createTopic);
+
+  if (!doc || el.type === "frame") return null;
+
+  const hierarchy = el.hierarchy;
+  if (!hierarchy) {
+    return (
+      <Section title="Structure">
+        <button
+          type="button"
+          onClick={() => setHierarchy(el.id, null)}
+          className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-[#232a36] text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          Add to outline
+        </button>
+        <p className="mt-2 text-[11px] leading-relaxed text-[#6f7b8d]">
+          Canvas-only elements stay out of the outline and mind map until you
+          add them.
+        </p>
+      </Section>
+    );
+  }
+
+  const parent = hierarchy.parentId ? doc.elements[hierarchy.parentId] : null;
+  return (
+    <Section title="Structure">
+      <div className="rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-2">
+        <div className="text-[10px] uppercase tracking-[0.08em] text-[#6f7b8d]">
+          In outline
+        </div>
+        <div className="mt-0.5 truncate text-xs text-[#e6eaf2]">
+          {parent ? `Under “${elementText(parent)}”` : "Root topic"}
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => promoteElement(el.id)}
+          className="h-8 rounded-lg border border-[#232a36] text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          Promote
+        </button>
+        <button
+          type="button"
+          onClick={() => demoteElement(el.id)}
+          className="h-8 rounded-lg border border-[#232a36] text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          Demote
+        </button>
+        <button
+          type="button"
+          onClick={() => createTopic(el.id)}
+          className="h-8 rounded-lg border border-[#232a36] text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          Add child
+        </button>
+        <button
+          type="button"
+          onClick={() => removeHierarchy(el.id)}
+          className="h-8 rounded-lg border border-[#3a1d26] text-xs text-[#fb7185] transition-colors hover:border-[#fb7185]/40 hover:bg-[#fb7185]/10"
+        >
+          Remove
+        </button>
+      </div>
+    </Section>
   );
 }
 
@@ -207,15 +342,17 @@ function EmptyState() {
       <Section title="Shortcuts">
         <ul className="space-y-1.5 text-[11px] text-[#8b95a7]">
           {[
+            ["Quick capture", "N"],
+            ["Canvas view", "1"],
+            ["Outline view", "2"],
+            ["Mind map", "3"],
             ["Sticky note", "S"],
             ["Text", "T"],
-            ["Rectangle", "R"],
-            ["Ellipse", "O"],
-            ["Diamond", "D"],
             ["Connector", "C"],
             ["Pan", "Space"],
+            ["Frame selection", "Ctrl+G"],
+            ["Group", "Ctrl+Shift+G"],
             ["Duplicate", "Ctrl+D"],
-            ["Delete", "Del"],
             ["Undo", "Ctrl+Z"],
           ].map(([label, key]) => (
             <li key={label} className="flex items-center justify-between gap-3">
@@ -241,6 +378,9 @@ export function Inspector() {
   const deleteSelection = useEditorStore((state) => state.deleteSelection);
   const bringToFront = useEditorStore((state) => state.bringSelectionToFront);
   const sendToBack = useEditorStore((state) => state.sendSelectionToBack);
+  const createFrameFromSelection = useEditorStore(
+    (state) => state.createFrameFromSelection,
+  );
 
   if (!doc) return null;
 
@@ -319,29 +459,47 @@ export function Inspector() {
             </Section>
           ) : null}
 
-          <Section title="Typography">
-            <div className="space-y-2">
-              <FontSize
-                value={single.fontSize}
-                onChange={(fontSize) => patch({ fontSize })}
+          {single.type !== "frame" ? (
+            <Section title="Typography">
+              <div className="space-y-2">
+                <FontSize
+                  value={single.fontSize}
+                  onChange={(fontSize) => patch({ fontSize })}
+                />
+                {single.type === "text" ? (
+                  <button
+                    type="button"
+                    onClick={() => patch({ bold: !single.bold })}
+                    className={[
+                      "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors",
+                      single.bold
+                        ? "border-[#5eead4]/40 bg-[#5eead4]/10 text-[#5eead4]"
+                        : "border-[#232a36] text-[#c3ccda] hover:bg-white/5",
+                    ].join(" ")}
+                  >
+                    <Bold size={14} />
+                    Bold
+                  </button>
+                ) : null}
+              </div>
+            </Section>
+          ) : (
+            <Section title="Frame title">
+              <input
+                key={single.id}
+                defaultValue={single.title}
+                spellCheck={false}
+                placeholder="Frame"
+                onBlur={(event) =>
+                  patch({ title: event.target.value.trim() || "Frame" })
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+                className="w-full rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5 text-xs text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
               />
-              {single.type === "text" ? (
-                <button
-                  type="button"
-                  onClick={() => patch({ bold: !single.bold })}
-                  className={[
-                    "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors",
-                    single.bold
-                      ? "border-[#5eead4]/40 bg-[#5eead4]/10 text-[#5eead4]"
-                      : "border-[#232a36] text-[#c3ccda] hover:bg-white/5",
-                  ].join(" ")}
-                >
-                  <Bold size={14} />
-                  Bold
-                </button>
-              ) : null}
-            </div>
-          </Section>
+            </Section>
+          )}
 
           <Section title="Position & size">
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -372,6 +530,16 @@ export function Inspector() {
                 </label>
               ))}
             </div>
+          </Section>
+
+          <StructureSection el={single} />
+
+          <Section title="Tags">
+            <TagsEditor el={single} />
+          </Section>
+
+          <Section title="Notes">
+            <NotesEditor id={single.id} note={single.note} />
           </Section>
         </>
       ) : null}
@@ -422,6 +590,11 @@ export function Inspector() {
           onClick={sendToBack}
         />
         <ActionButton label="Duplicate" icon={Copy} onClick={duplicateSelection} />
+        <ActionButton
+          label="Frame"
+          icon={FrameIcon}
+          onClick={createFrameFromSelection}
+        />
         <ActionButton
           label="Delete"
           icon={Trash2}
