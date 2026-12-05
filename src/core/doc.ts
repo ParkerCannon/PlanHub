@@ -1,0 +1,105 @@
+import { newId } from "@/core/ids";
+import {
+  defaultShapeColor,
+  defaultStickyColor,
+  defaultTextColor,
+} from "@/core/palette";
+import type {
+  CanvasElement,
+  Doc,
+  ShapeElement,
+  ShapeKind,
+  StickyElement,
+  TextElement,
+} from "@/core/types";
+
+export const SCHEMA_VERSION = 1;
+
+export const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
+
+export function createDocument(title = "Untitled board"): Doc {
+  const now = Date.now();
+  return {
+    id: newId("doc"),
+    title,
+    schemaVersion: SCHEMA_VERSION,
+    elements: {},
+    edges: {},
+    collections: {},
+    records: {},
+    viewport: { ...DEFAULT_VIEWPORT },
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function nextZ(doc: Doc): number {
+  let max = 0;
+  for (const el of Object.values(doc.elements)) {
+    if (el.z > max) max = el.z;
+  }
+  return max + 1;
+}
+
+export function createShape(kind: ShapeKind, x: number, y: number): ShapeElement {
+  const sizes: Record<ShapeKind, { width: number; height: number }> = {
+    rect: { width: 170, height: 96 },
+    ellipse: { width: 170, height: 110 },
+    diamond: { width: 150, height: 110 },
+  };
+  const { width, height } = sizes[kind];
+  return {
+    id: newId("shape"),
+    type: "shape",
+    shape: kind,
+    x,
+    y,
+    width,
+    height,
+    rotation: 0,
+    z: 0,
+    fill: defaultShapeColor.fill,
+    stroke: defaultShapeColor.stroke,
+    strokeWidth: 1.5,
+    text: "",
+    textColor: defaultShapeColor.text,
+    fontSize: 15,
+  };
+}
+
+export function createSticky(x: number, y: number): StickyElement {
+  return {
+    id: newId("sticky"),
+    type: "sticky",
+    x,
+    y,
+    width: 180,
+    height: 180,
+    rotation: 0,
+    z: 0,
+    fill: defaultStickyColor.fill,
+    text: "",
+    textColor: defaultStickyColor.text,
+    fontSize: 15,
+  };
+}
+
+export function createText(x: number, y: number): TextElement {
+  return {
+    id: newId("text"),
+    type: "text",
+    x,
+    y,
+    width: 260,
+    height: 44,
+    rotation: 0,
+    z: 0,
+    text: "",
+    color: defaultTextColor.fill,
+    fontSize: 20,
+  };
+}
+
+export function elementText(el: CanvasElement): string {
+  return el.text;
+}
