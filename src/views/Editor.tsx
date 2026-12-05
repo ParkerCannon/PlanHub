@@ -50,7 +50,7 @@ export function Editor({ onExit, onError }: Props) {
       }
 
       const state = useEditorStore.getState();
-      if (!state.doc || state.editingId) return;
+      if (!state.doc || state.editingId || state.editingEdgeId) return;
       const view = state.doc.preferences.activeView;
 
       const mod = event.ctrlKey || event.metaKey;
@@ -104,6 +104,19 @@ export function Editor({ onExit, onError }: Props) {
         state.setPendingConnector(null);
         state.clearSelection();
         return;
+      }
+
+      if (view === "canvas" && (key === "enter" || key === "f2")) {
+        if (state.selectedElements.length === 1 && !state.selectedEdges.length) {
+          event.preventDefault();
+          state.setEditingId(state.selectedElements[0]);
+          return;
+        }
+        if (state.selectedEdges.length === 1 && !state.selectedElements.length) {
+          event.preventDefault();
+          state.setEditingEdgeId(state.selectedEdges[0]);
+          return;
+        }
       }
 
       if (view === "canvas") {

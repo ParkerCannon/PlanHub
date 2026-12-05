@@ -4,6 +4,7 @@ import type { Node as KonvaNode } from "konva/lib/Node";
 import type { Stage as KonvaStage } from "konva/lib/Stage";
 import { Layer, Line, Rect, Stage } from "react-konva";
 import { ConnectorNode } from "@/canvas/ConnectorNode";
+import { EdgeTextEditorOverlay } from "@/canvas/EdgeTextEditorOverlay";
 import { ElementNode } from "@/canvas/ElementNode";
 import { SelectionTransformer } from "@/canvas/SelectionTransformer";
 import { TextEditorOverlay } from "@/canvas/TextEditorOverlay";
@@ -11,6 +12,7 @@ import { createShape, createSticky, createText, nextZ } from "@/core/doc";
 import {
   borderPoint,
   clamp,
+  edgeGeometry,
   elementRect,
   normalizeRect,
   rectsIntersect,
@@ -60,6 +62,7 @@ export function CanvasStage() {
   const viewport = useEditorStore((state) => state.doc?.viewport);
   const stageSize = useEditorStore((state) => state.stageSize);
   const editingId = useEditorStore((state) => state.editingId);
+  const editingEdgeId = useEditorStore((state) => state.editingEdgeId);
   const pendingConnector = useEditorStore((state) => state.pendingConnector);
   const setStageSize = useEditorStore((state) => state.setStageSize);
 
@@ -365,6 +368,12 @@ export function CanvasStage() {
       state.setEditingId(id);
       return;
     }
+    if (id && state.doc.edges[id]) {
+      state.setTool("select");
+      state.setSelection([], [id]);
+      state.setEditingEdgeId(id);
+      return;
+    }
     if (!id) {
       const world = worldPoint();
       if (world) createAt(world, "text");
@@ -379,24 +388,25 @@ export function CanvasStage() {
   const edgeNodes = useMemo(() => {
     if (!doc) return [];
     return Object.values(doc.edges).map((edge) => {
-      const fromEl = doc.elements[edge.from];
-      const toEl = doc.elements[edge.to];
-      if (!fromEl || !toEl) return null;
-      const from = borderPoint(elementRect(fromEl), {
-        x: toEl.x + toEl.width / 2,
-        y: toEl.y + toEl.height / 2,
-      });
-      const to = borderPoint(elementRect(toEl), {
-        x: fromEl.x + fromEl.width / 2,
-        y: fromEl.y + fromEl.height / 2,
-      });
-      return <ConnectorNode key={edge.id} edge={edge} from={from} to={to} />;
+      const geometry = edgeGeometry(doc, edge);
+      if (!geometry) return null;
+      return (
+        <ConnectorNode
+          key={edge.id}
+          edge={edge}
+          from={geometry.from}
+          to={geometry.to}
+          hideLabel={editingEdgeId === edge.id}
+        />
+      );
     });
-  }, [doc]);
+  }, [doc, editingEdgeId]);
 
   if (!doc || !viewport) return null;
 
   const editing = editingId ? doc.elements[editingId] : null;
+  const editingEdge = editingEdgeId ? doc.edges[editingEdgeId] : null;
+  const editingEdgeGeometry = editingEdge ? edgeGeometry(doc, editingEdge) : null;
   const pendingElement = pendingConnector ? doc.elements[pendingConnector] : null;
   const pendingPoint = pendingElement
     ? {
@@ -486,7 +496,18 @@ export function CanvasStage() {
           <SelectionTransformer stageRef={stageRef} zoom={viewport.zoom} />
         </Layer>
       </Stage>
-      {editing ? <TextEditorOverlay el={editing} viewport={viewport} /> : null}
+      {editing ? (
+        <TextEditorOverlay key={editing.id} el={editing} viewport={viewport} />
+      ) : null}
+      {editingEdge && editingEdgeGeometry ? (
+        <EdgeTextEditorOverlay
+          key={editingEdge.id}
+          edge={editingEdge}
+          from={editingEdgeGeometry.from}
+          to={editingEdgeGeometry.to}
+          viewport={viewport}
+        />
+      ) : null}
       {tool === "connector" ? (
         <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full border border-[#2a3342] bg-[#11151d] px-4 py-2 text-xs text-[#9aa6b8] shadow-xl">
           {pendingConnector

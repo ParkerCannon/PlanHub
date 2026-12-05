@@ -16,6 +16,7 @@ export function TextEditorOverlay({ el, viewport }: Props) {
   const isText = el.type === "text";
   const [value, setValue] = useState(isFrame ? el.title : el.text);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const settled = useRef(false);
   const zoom = viewport.zoom;
   const padding = isFrame ? 12 : isSticky ? 14 : isText ? 4 : 12;
   const color = isFrame
@@ -38,6 +39,8 @@ export function TextEditorOverlay({ el, viewport }: Props) {
   }, [el.id]);
 
   const finish = () => {
+    if (settled.current) return;
+    settled.current = true;
     const state = useEditorStore.getState();
     if (isText && value.trim() === "") {
       state.setSelection([el.id]);
@@ -47,6 +50,18 @@ export function TextEditorOverlay({ el, viewport }: Props) {
     const height =
       isText && ref.current ? ref.current.scrollHeight / zoom : undefined;
     state.commitElementText(el.id, isFrame ? value.trim() : value, height);
+    state.setEditingId(null);
+  };
+
+  const cancel = () => {
+    if (settled.current) return;
+    settled.current = true;
+    const state = useEditorStore.getState();
+    if (isText && el.text.trim() === "") {
+      state.setSelection([el.id]);
+      state.deleteSelection();
+      return;
+    }
     state.setEditingId(null);
   };
 
@@ -70,7 +85,8 @@ export function TextEditorOverlay({ el, viewport }: Props) {
         event.stopPropagation();
         if (event.key === "Escape") {
           event.preventDefault();
-          finish();
+          cancel();
+          return;
         }
         if (
           (isFrame && event.key === "Enter") ||

@@ -30,7 +30,8 @@ outline, mind map, board, table, timeline, diagram.
 - Direct manipulation: drag, multi-select (shift-click or marquee), resize
 - Connectors between elements with arrowheads and optional labels
 - Rich color palettes for shapes, notes, text and lines
-- Text editing directly on the canvas (double-click)
+- Edit any text in place: double-click, or select and press `Enter` / `F2`;
+  connector labels open the same way, and `Escape` reverts an edit
 - Grouping (move/select together) and one-key framing of a selection
 - Full undo/redo history with keyboard shortcuts
 - Duplicate, delete, nudge, bring-to-front / send-to-back
@@ -140,13 +141,16 @@ add a child, collapse a branch or focus it.
 | Sticky note         | `S`                              |
 | Text                | `T`                              |
 | Connector           | `C`                              |
+| Edit text           | `Enter` / `F2` (or double-click) |
+| Edit connector label| `Enter` / `F2` on a selected line |
 | Duplicate           | `Ctrl/Cmd + D`                   |
 | Delete              | `Delete` / `Backspace`           |
 | Nudge               | Arrow keys (`Shift` for 10px)    |
 | Undo / Redo         | `Ctrl/Cmd + Z` / `Ctrl/Cmd + Y`  |
 | Select all          | `Ctrl/Cmd + A`                   |
 | Save now            | `Ctrl/Cmd + S`                   |
-| Cancel / deselect   | `Escape`                         |
+| Cancel edit         | `Escape` (reverts the edit)      |
+| Deselect            | `Escape`                         |
 
 Zoom with `Ctrl/Cmd + scroll` (or trackpad pinch) and pan with scroll,
 `Space`-drag or the middle mouse button.

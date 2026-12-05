@@ -49,6 +49,7 @@ export interface EditorState {
   selectedElements: string[];
   selectedEdges: string[];
   editingId: string | null;
+  editingEdgeId: string | null;
   pendingConnector: string | null;
   stageSize: { width: number; height: number };
   saving: boolean;
@@ -63,6 +64,7 @@ export interface EditorState {
   setSelection: (elements: string[], edges?: string[]) => void;
   clearSelection: () => void;
   setEditingId: (id: string | null) => void;
+  setEditingEdgeId: (id: string | null) => void;
   setPendingConnector: (id: string | null) => void;
   setStageSize: (size: { width: number; height: number }) => void;
   setViewport: (viewport: Viewport) => void;
@@ -188,6 +190,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     selectedElements: [],
     selectedEdges: [],
     editingId: null,
+    editingEdgeId: null,
     pendingConnector: null,
     stageSize: { width: 1200, height: 800 },
     saving: false,
@@ -213,6 +216,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: [],
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
         pendingConnector: null,
         dirty: false,
         saveError: null,
@@ -231,6 +235,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: [],
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
         pendingConnector: null,
         canUndo: false,
         canRedo: false,
@@ -241,17 +246,32 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         tool,
         editingId: null,
+        editingEdgeId: null,
         pendingConnector: tool === "connector" ? get().pendingConnector : null,
       });
     },
 
     setSelection: (elements, edges = []) =>
-      set({ selectedElements: elements, selectedEdges: edges, editingId: null }),
+      set({
+        selectedElements: elements,
+        selectedEdges: edges,
+        editingId: null,
+        editingEdgeId: null,
+      }),
 
     clearSelection: () =>
-      set({ selectedElements: [], selectedEdges: [], editingId: null }),
+      set({
+        selectedElements: [],
+        selectedEdges: [],
+        editingId: null,
+        editingEdgeId: null,
+      }),
 
-    setEditingId: (id) => set({ editingId: id }),
+    setEditingId: (id) =>
+      set({ editingId: id, ...(id ? { editingEdgeId: null } : {}) }),
+
+    setEditingEdgeId: (id) =>
+      set({ editingEdgeId: id, ...(id ? { editingId: null } : {}) }),
 
     setPendingConnector: (id) => set({ pendingConnector: id }),
 
@@ -303,6 +323,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         doc: { ...doc, preferences: { ...doc.preferences, activeView: view } },
         dirty: true,
         editingId: null,
+        editingEdgeId: null,
         pendingConnector: null,
       });
       scheduleSave();
@@ -326,6 +347,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: options?.select === false ? get().selectedElements : [element.id],
         selectedEdges: [],
         editingId: options?.edit ? element.id : null,
+        editingEdgeId: null,
         pendingConnector: null,
       });
     },
@@ -342,6 +364,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           options?.select === false ? get().selectedElements : elements.map((el) => el.id),
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
         pendingConnector: null,
       });
     },
@@ -405,6 +428,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: [],
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
       });
     },
 
@@ -666,6 +690,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: [sticky.id],
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
       });
     },
 
@@ -707,6 +732,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: stickies.map((sticky) => sticky.id),
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
       });
     },
 
@@ -744,6 +770,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedElements: [frame.id],
         selectedEdges: [],
         editingId: null,
+        editingEdgeId: null,
       });
     },
 
@@ -817,6 +844,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         canUndo: undoStack.length > 0,
         canRedo: true,
         editingId: null,
+        editingEdgeId: null,
       });
       scheduleSave();
     },
@@ -833,6 +861,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         canUndo: true,
         canRedo: redoStack.length > 0,
         editingId: null,
+        editingEdgeId: null,
       });
       scheduleSave();
     },

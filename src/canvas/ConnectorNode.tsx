@@ -5,9 +5,10 @@ interface Props {
   edge: Edge;
   from: Vec;
   to: Vec;
+  hideLabel?: boolean;
 }
 
-export function ConnectorNode({ edge, from, to }: Props) {
+export function ConnectorNode({ edge, from, to, hideLabel }: Props) {
   return (
     <>
       <Arrow
@@ -22,7 +23,7 @@ export function ConnectorNode({ edge, from, to }: Props) {
         hitStrokeWidth={16}
         perfectDrawEnabled={false}
       />
-      {edge.label ? (
+      {edge.label && !hideLabel ? (
         <Text
           x={(from.x + to.x) / 2 + 8}
           y={(from.y + to.y) / 2 - 8}
