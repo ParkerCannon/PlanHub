@@ -73,7 +73,7 @@ export function Library({ docs, loading, onOpen, onCreate, onDelete }: Props) {
                 </svg>
               </div>
               <span className="text-sm font-semibold tracking-wide text-[#e6eaf2]">
-                Lucid Alternative
+                PlanHub
               </span>
             </div>
             <h1 className="text-3xl font-semibold tracking-tight text-[#f1f5f9] sm:text-4xl">

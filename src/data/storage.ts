@@ -3,7 +3,7 @@ import type { Doc, DocMeta } from "@/core/types";
 export const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-const LOCAL_KEY = "lucid-alternative:documents";
+const LOCAL_KEY = "planhub:documents";
 
 function readLocal(): Record<string, Doc> {
   try {
@@ -49,7 +49,7 @@ async function getDb(): Promise<SqlDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const { default: Database } = await import("@tauri-apps/plugin-sql");
-      return Database.load("sqlite:lucid-alternative.db");
+      return Database.load("sqlite:planhub.db");
     })();
   }
   return dbPromise;

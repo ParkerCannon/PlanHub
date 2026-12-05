@@ -1,5 +1,5 @@
 [package]
-name = "lucid-alternative"
+name = "planhub"
 version = "0.1.0"
 description = "A local-first thinking workspace"
 authors = ["Parker Cannon"]
@@ -7,7 +7,7 @@ edition = "2021"
 rust-version = "1.94"
 
 [lib]
-name = "lucid_alternative_lib"
+name = "planhub_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

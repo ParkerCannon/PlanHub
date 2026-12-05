@@ -1,8 +1,8 @@
-# Lucid Alternative
+# PlanHub
 
 **A local-first thinking workspace: one canvas, one model, many views.**
 
-Lucid Alternative is a desktop app that aims to unify the best parts of
+PlanHub is a desktop app that aims to unify the best parts of
 Lucidchart, Lucidspark and airfocus into a single, simple workspace for mapping
 ideas, planning projects and turning messy thoughts into structure. It runs
 entirely on your machine — no accounts, no sync, no cloud required.
@@ -15,7 +15,7 @@ entirely on your machine — no accounts, no sync, no cloud required.
 ## Why
 
 Most thinking tools force you to choose a shape for your thoughts before you
-have them: a flowchart, a whiteboard, a table, a roadmap. Lucid Alternative
+have them: a flowchart, a whiteboard, a table, a roadmap. PlanHub
 starts from one idea — **a single document is a graph of typed objects** — and
 lets you look at that graph through whichever view helps right now: canvas,
 outline, mind map, board, table, timeline, diagram.

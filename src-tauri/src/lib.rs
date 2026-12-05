@@ -24,9 +24,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:lucid-alternative.db", migrations)
+                .add_migrations("sqlite:planhub.db", migrations)
                 .build(),
         )
         .run(tauri::generate_context!())
-        .expect("error while running the Lucid Alternative application");
+        .expect("error while running the PlanHub application");
 }

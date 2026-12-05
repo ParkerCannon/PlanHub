@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    lucid_alternative_lib::run()
+    planhub_lib::run()
 }

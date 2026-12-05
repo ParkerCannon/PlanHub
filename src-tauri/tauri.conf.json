@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Lucid Alternative",
+  "productName": "PlanHub",
   "version": "0.1.0",
-  "identifier": "com.parkercannon.lucidalternative",
+  "identifier": "com.parkercannon.planhub",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Lucid Alternative",
+        "title": "PlanHub",
         "width": 1440,
         "height": 900,
         "minWidth": 960,
