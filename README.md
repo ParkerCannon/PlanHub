@@ -27,6 +27,7 @@ outline, mind map, board, table, timeline, diagram.
 
 - Infinite, pannable, zoomable canvas with a dot grid
 - Rectangles, ellipses, diamonds, sticky notes, free text and frames
+- A frame tool (`F`) for drawing container regions directly on the canvas
 - Direct manipulation: drag, multi-select (shift-click or marquee), resize
 - Connectors between elements with arrowheads and optional labels
 - Rich color palettes for shapes, notes, text and lines
@@ -148,6 +149,7 @@ selector and an outline shortcut.
 | Rectangle           | `R`                              |
 | Ellipse             | `O`                              |
 | Diamond             | `D`                              |
+| Frame               | `F`                              |
 | Sticky note         | `S`                              |
 | Text                | `T`                              |
 | Connector           | `C`                              |

@@ -8,7 +8,7 @@ import { EdgeTextEditorOverlay } from "@/canvas/EdgeTextEditorOverlay";
 import { ElementNode } from "@/canvas/ElementNode";
 import { SelectionTransformer } from "@/canvas/SelectionTransformer";
 import { TextEditorOverlay } from "@/canvas/TextEditorOverlay";
-import { createShape, createSticky, createText, nextZ } from "@/core/doc";
+import { createFrame, createShape, createSticky, createText, nextZ } from "@/core/doc";
 import {
   borderPoint,
   clamp,
@@ -140,6 +140,15 @@ export function CanvasStage() {
     } else if (activeTool === "text") {
       element = createText(world.x, world.y - 22);
       edit = true;
+    } else if (activeTool === "frame") {
+      const frame = createFrame(world.x - 80, world.y - 40);
+      let minZ = 0;
+      for (const item of Object.values(current.elements)) {
+        minZ = Math.min(minZ, item.z);
+      }
+      frame.z = minZ - 1;
+      element = frame;
+      edit = true;
     } else if (
       activeTool === "rect" ||
       activeTool === "ellipse" ||
@@ -154,7 +163,7 @@ export function CanvasStage() {
     }
 
     if (!element) return;
-    element.z = z;
+    if (element.type !== "frame") element.z = z;
     state.setTool("select");
     state.addElement(element, { edit });
   }, []);

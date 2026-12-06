@@ -16,6 +16,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   r: "rect",
   o: "ellipse",
   d: "diamond",
+  f: "frame",
   s: "sticky",
   t: "text",
   c: "connector",

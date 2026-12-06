@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Circle,
   Diamond,
+  Frame,
   Hand,
   MousePointer2,
   Square,
@@ -28,6 +29,7 @@ const GROUPS: ToolItem[][] = [
     { id: "rect", label: "Rectangle", shortcut: "R", icon: Square },
     { id: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
     { id: "diamond", label: "Diamond", shortcut: "D", icon: Diamond },
+    { id: "frame", label: "Frame", shortcut: "F", icon: Frame },
   ],
   [
     { id: "sticky", label: "Sticky note", shortcut: "S", icon: StickyNote },

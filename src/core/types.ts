@@ -170,6 +170,7 @@ export type Tool =
   | "rect"
   | "ellipse"
   | "diamond"
+  | "frame"
   | "sticky"
   | "text"
   | "connector";

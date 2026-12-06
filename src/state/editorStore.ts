@@ -99,6 +99,7 @@ export interface EditorState {
   toggleCollapsed: (id: string) => void;
   setTags: (id: string, tags: string[]) => void;
   setNote: (id: string, note: string) => void;
+  setNoteDraft: (id: string, note: string) => void;
   reorderElement: (id: string, direction: "up" | "down") => void;
   promoteElement: (id: string) => void;
   demoteElement: (id: string) => void;
@@ -622,6 +623,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (note.trim()) el.note = note;
         else delete el.note;
       });
+    },
+
+    setNoteDraft: (id, note) => {
+      live((draft) => {
+        const el = draft.elements[id];
+        if (!el) return;
+        if (note.trim()) el.note = note;
+        else delete el.note;
+      });
+      scheduleSave();
     },
 
     reorderElement: (id, direction) => {
