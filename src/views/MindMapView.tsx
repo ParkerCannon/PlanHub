@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Crosshair,
+  ListTree,
   Maximize2,
   Minus,
   Plus,
@@ -16,6 +18,7 @@ import {
   type MindmapCard,
   type MindmapLayout,
 } from "@/core/mindmap";
+import type { CanvasElement } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
 
 interface Size {
@@ -179,6 +182,8 @@ export function MindMapView() {
   const doc = useEditorStore((state) => state.doc);
   const createTopic = useEditorStore((state) => state.createTopic);
   const setMindmapRoot = useEditorStore((state) => state.setMindmapRoot);
+  const setActiveView = useEditorStore((state) => state.setActiveView);
+  const setOutlineOpen = useEditorStore((state) => state.setOutlineOpen);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; viewX: number; viewY: number } | null>(
@@ -193,6 +198,20 @@ export function MindMapView() {
     () => (doc ? layoutMindmap(doc, storedRoot) : null),
     [doc, storedRoot],
   );
+
+  const focusChain = useMemo(() => {
+    if (!doc || !storedRoot) return [] as CanvasElement[];
+    const chain: CanvasElement[] = [];
+    const seen = new Set<string>();
+    let current: string | null = storedRoot;
+    while (current && doc.elements[current] && !seen.has(current)) {
+      seen.add(current);
+      const element: CanvasElement = doc.elements[current];
+      chain.unshift(element);
+      current = element.hierarchy?.parentId ?? null;
+    }
+    return chain;
+  }, [doc, storedRoot]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -276,18 +295,35 @@ export function MindMapView() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1c222c] bg-[#0e1219] px-4">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[#1c222c] bg-[#0e1219] px-4">
+        <button
+          type="button"
+          onClick={() => setActiveView("canvas")}
+          title="Back to canvas"
+          className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          <ChevronLeft size={15} />
+          <span className="hidden sm:inline">Canvas</span>
+        </button>
+
+        <div className="h-5 w-px bg-[#232a36]" />
+
         <Workflow size={16} className="text-[#5eead4]" />
         <span className="text-sm font-medium text-[#e6eaf2]">Mind map</span>
 
         {roots.length > 0 ? (
           <label className="ml-2 flex items-center gap-1.5 text-xs text-[#6f7b8d]">
-            Focus
+            <span className="hidden sm:inline">Jump to</span>
             <select
-              value={layout?.rootId ?? ""}
+              value={
+                roots.some((root) => root.id === storedRoot)
+                  ? (storedRoot ?? "")
+                  : ""
+              }
               onChange={(event) => setMindmapRoot(event.target.value || null)}
-              className="h-8 rounded-lg border border-[#232a36] bg-[#11151d] px-2 text-xs text-[#c3ccda] outline-none focus:border-[#5eead4]/40"
+              className="h-8 max-w-40 rounded-lg border border-[#232a36] bg-[#11151d] px-2 text-xs text-[#c3ccda] outline-none focus:border-[#5eead4]/40"
             >
+              <option value="">All topics</option>
               {roots.map((root) => (
                 <option key={root.id} value={root.id}>
                   {elementText(root.element) || "Untitled"}
@@ -329,6 +365,50 @@ export function MindMapView() {
           </div>
         </div>
       </header>
+
+      <div className="flex h-9 shrink-0 items-center gap-0.5 overflow-hidden border-b border-[#1c222c] bg-[#0b0e14] px-4 text-xs">
+        <span className="mr-1 hidden text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4b5566] sm:inline">
+          Path
+        </span>
+        <button
+          type="button"
+          onClick={() => setMindmapRoot(null)}
+          title="Show all topics"
+          className={[
+            "shrink-0 rounded px-1.5 py-0.5 transition-colors",
+            storedRoot
+              ? "text-[#8b95a7] hover:bg-white/5 hover:text-[#e6eaf2]"
+              : "text-[#5eead4]",
+          ].join(" ")}
+        >
+          All topics
+        </button>
+        {focusChain.map((element) => (
+          <span key={element.id} className="flex min-w-0 items-center gap-0.5">
+            <ChevronRight size={12} className="shrink-0 text-[#3b4556]" />
+            <button
+              type="button"
+              onClick={() => setMindmapRoot(element.id)}
+              title={elementText(element) || "Untitled"}
+              className="max-w-36 truncate rounded px-1.5 py-0.5 text-[#c3ccda] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+            >
+              {elementText(element) || "Untitled"}
+            </button>
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView("canvas");
+            setOutlineOpen(true);
+          }}
+          title="Open outline panel"
+          className="ml-auto flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+        >
+          <ListTree size={13} />
+          <span className="hidden sm:inline">Outline</span>
+        </button>
+      </div>
 
       <div
         ref={containerRef}

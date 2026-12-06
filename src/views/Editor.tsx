@@ -31,7 +31,16 @@ export function Editor({ onExit, onError }: Props) {
   const activeView = useEditorStore(
     (state) => state.doc?.preferences.activeView ?? "canvas",
   );
+  const outlineOpen = useEditorStore((state) => state.outlineOpen);
+  const setOutlineOpen = useEditorStore((state) => state.setOutlineOpen);
   const [captureOpen, setCaptureOpen] = useState(false);
+
+  useEffect(() => {
+    if (doc?.preferences.activeView !== "outline") return;
+    const state = useEditorStore.getState();
+    state.setActiveView("canvas");
+    state.setOutlineOpen(true);
+  }, [doc?.preferences.activeView]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -94,7 +103,18 @@ export function Editor({ onExit, onError }: Props) {
 
       if (key === "1" || key === "2" || key === "3") {
         event.preventDefault();
-        state.setActiveView(key === "1" ? "canvas" : key === "2" ? "outline" : "mindmap");
+        if (key === "1") {
+          state.setActiveView("canvas");
+        } else if (key === "2") {
+          if (state.doc.preferences.activeView !== "canvas") {
+            state.setActiveView("canvas");
+            state.setOutlineOpen(true);
+          } else {
+            state.toggleOutline();
+          }
+        } else {
+          state.setActiveView("mindmap");
+        }
         return;
       }
 
@@ -167,6 +187,9 @@ export function Editor({ onExit, onError }: Props) {
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
       <TopBar onExit={onExit} onError={onError} />
       <div className="flex min-h-0 flex-1">
+        {activeView === "canvas" && outlineOpen ? (
+          <OutlineView asPanel onClose={() => setOutlineOpen(false)} />
+        ) : null}
         <div className="relative min-w-0 flex-1">
           {activeView === "canvas" ? (
             <>
@@ -185,8 +208,6 @@ export function Editor({ onExit, onError }: Props) {
                 </kbd>
               </button>
             </>
-          ) : activeView === "outline" ? (
-            <OutlineView />
           ) : (
             <MindMapView />
           )}

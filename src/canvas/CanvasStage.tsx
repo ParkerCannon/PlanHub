@@ -457,7 +457,9 @@ export function CanvasStage() {
         onContextMenu={(event) => event.evt.preventDefault()}
       >
         <Layer>{edgeNodes}</Layer>
-        <Layer>{elements.map((el) => <ElementNode key={el.id} el={el} />)}</Layer>
+        <Layer>{elements.map((el) => (
+          <ElementNode key={el.id} el={el} hideText={editingId === el.id} />
+        ))}</Layer>
         <Layer listening={false}>
           {pendingElement ? (
             <Rect

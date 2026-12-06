@@ -53,11 +53,11 @@ function ShapeBody({ el }: { el: ShapeElement }) {
   );
 }
 
-function ShapeNode({ el }: { el: ShapeElement }) {
+function ShapeNode({ el, hideText }: { el: ShapeElement; hideText?: boolean }) {
   return (
     <Group id={el.id} x={el.x} y={el.y} rotation={el.rotation}>
       <ShapeBody el={el} />
-      {el.text ? (
+      {el.text && !hideText ? (
         <Text
           x={0}
           y={0}
@@ -78,7 +78,7 @@ function ShapeNode({ el }: { el: ShapeElement }) {
   );
 }
 
-function StickyNode({ el }: { el: StickyElement }) {
+function StickyNode({ el, hideText }: { el: StickyElement; hideText?: boolean }) {
   return (
     <Group id={el.id} x={el.x} y={el.y} rotation={el.rotation}>
       <Rect
@@ -92,24 +92,26 @@ function StickyNode({ el }: { el: StickyElement }) {
         shadowOffset={{ x: 0, y: 6 }}
         perfectDrawEnabled={false}
       />
-      <Text
-        width={el.width}
-        height={el.height}
-        padding={14}
-        text={el.text}
-        fill={el.textColor}
-        fontSize={el.fontSize}
-        fontFamily={FONT_FAMILY}
-        align="center"
-        verticalAlign="middle"
-        wrap="word"
-        listening={false}
-      />
+      {!hideText ? (
+        <Text
+          width={el.width}
+          height={el.height}
+          padding={14}
+          text={el.text}
+          fill={el.textColor}
+          fontSize={el.fontSize}
+          fontFamily={FONT_FAMILY}
+          align="center"
+          verticalAlign="middle"
+          wrap="word"
+          listening={false}
+        />
+      ) : null}
     </Group>
   );
 }
 
-function TextNode({ el }: { el: TextElement }) {
+function TextNode({ el, hideText }: { el: TextElement; hideText?: boolean }) {
   return (
     <Group id={el.id} x={el.x} y={el.y} rotation={el.rotation}>
       <Rect
@@ -118,25 +120,27 @@ function TextNode({ el }: { el: TextElement }) {
         fill="rgba(255,255,255,0.001)"
         perfectDrawEnabled={false}
       />
-      <Text
-        width={el.width}
-        height={el.height}
-        padding={4}
-        text={el.text}
-        fill={el.color}
-        fontSize={el.fontSize}
-        fontStyle={el.bold ? "bold" : "normal"}
-        fontFamily={FONT_FAMILY}
-        align="left"
-        verticalAlign="top"
-        wrap="word"
-        listening={false}
-      />
+      {!hideText ? (
+        <Text
+          width={el.width}
+          height={el.height}
+          padding={4}
+          text={el.text}
+          fill={el.color}
+          fontSize={el.fontSize}
+          fontStyle={el.bold ? "bold" : "normal"}
+          fontFamily={FONT_FAMILY}
+          align="left"
+          verticalAlign="top"
+          wrap="word"
+          listening={false}
+        />
+      ) : null}
     </Group>
   );
 }
 
-function FrameNode({ el }: { el: FrameElement }) {
+function FrameNode({ el, hideText }: { el: FrameElement; hideText?: boolean }) {
   return (
     <Group id={el.id} x={el.x} y={el.y} rotation={el.rotation}>
       <Rect
@@ -149,33 +153,41 @@ function FrameNode({ el }: { el: FrameElement }) {
         dash={[10, 7]}
         perfectDrawEnabled={false}
       />
-      <Text
-        x={16}
-        y={12}
-        width={Math.max(40, el.width - 32)}
-        text={el.title || "Frame"}
-        fill={el.titleColor}
-        fontSize={13}
-        fontStyle="bold"
-        fontFamily={FONT_FAMILY}
-        wrap="none"
-        ellipsis
-        listening={false}
-      />
+      {!hideText ? (
+        <Text
+          x={16}
+          y={12}
+          width={Math.max(40, el.width - 32)}
+          text={el.title || "Frame"}
+          fill={el.titleColor}
+          fontSize={13}
+          fontStyle="bold"
+          fontFamily={FONT_FAMILY}
+          wrap="none"
+          ellipsis
+          listening={false}
+        />
+      ) : null}
     </Group>
   );
 }
 
-function ElementNodeInner({ el }: { el: CanvasElement }) {
+function ElementNodeInner({
+  el,
+  hideText,
+}: {
+  el: CanvasElement;
+  hideText?: boolean;
+}) {
   switch (el.type) {
     case "shape":
-      return <ShapeNode el={el} />;
+      return <ShapeNode el={el} hideText={hideText} />;
     case "sticky":
-      return <StickyNode el={el} />;
+      return <StickyNode el={el} hideText={hideText} />;
     case "text":
-      return <TextNode el={el} />;
+      return <TextNode el={el} hideText={hideText} />;
     case "frame":
-      return <FrameNode el={el} />;
+      return <FrameNode el={el} hideText={hideText} />;
   }
 }
 

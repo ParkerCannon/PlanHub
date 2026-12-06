@@ -13,7 +13,10 @@ const FONT_FAMILY =
 export function TextEditorOverlay({ el, viewport }: Props) {
   const isFrame = el.type === "frame";
   const isSticky = el.type === "sticky";
+  const isShape = el.type === "shape";
   const isText = el.type === "text";
+  const centered = isSticky || isShape;
+  const autoHeight = isText || centered;
   const [value, setValue] = useState(isFrame ? el.title : el.text);
   const ref = useRef<HTMLTextAreaElement>(null);
   const settled = useRef(false);
@@ -25,15 +28,19 @@ export function TextEditorOverlay({ el, viewport }: Props) {
       ? el.color
       : el.textColor;
 
+  const resize = () => {
+    const node = ref.current;
+    if (!node || !autoHeight) return;
+    node.style.height = "auto";
+    node.style.height = `${node.scrollHeight}px`;
+  };
+
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     node.focus();
     node.setSelectionRange(node.value.length, node.value.length);
-    if (isText) {
-      node.style.height = "auto";
-      node.style.height = `${node.scrollHeight}px`;
-    }
+    resize();
     // Only run when the edited element changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [el.id]);
@@ -67,10 +74,7 @@ export function TextEditorOverlay({ el, viewport }: Props) {
 
   const handleInput = (next: string) => {
     setValue(next);
-    if (isText && ref.current) {
-      ref.current.style.height = "auto";
-      ref.current.style.height = `${ref.current.scrollHeight}px`;
-    }
+    resize();
   };
 
   return (
@@ -78,6 +82,7 @@ export function TextEditorOverlay({ el, viewport }: Props) {
       ref={ref}
       value={value}
       spellCheck={false}
+      rows={1}
       onChange={(event) => handleInput(event.target.value)}
       onBlur={finish}
       onMouseDown={(event) => event.stopPropagation()}
@@ -103,21 +108,25 @@ export function TextEditorOverlay({ el, viewport }: Props) {
           : viewport.x + el.x * zoom,
         top: isFrame
           ? viewport.y + (el.y + 8) * zoom
-          : viewport.y + el.y * zoom,
+          : centered
+            ? viewport.y + (el.y + el.height / 2) * zoom
+            : viewport.y + el.y * zoom,
         width: isFrame ? Math.max(40, el.width - 32) * zoom : el.width * zoom,
-        height: isFrame
-          ? Math.max(26, 18 * zoom)
-          : isText
-            ? undefined
-            : el.height * zoom,
-        minHeight: isText ? el.fontSize * zoom * 1.4 : undefined,
-        padding: isFrame ? 2 * zoom : padding * zoom,
+        height: isFrame ? Math.max(26, 18 * zoom) : undefined,
+        minHeight: autoHeight ? el.fontSize * zoom * 1.4 : undefined,
+        maxHeight: centered ? el.height * zoom : undefined,
+        transform: centered ? "translateY(-50%)" : undefined,
+        padding: isFrame
+          ? 2 * zoom
+          : centered
+            ? `0 ${padding * zoom}px`
+            : padding * zoom,
         fontFamily: FONT_FAMILY,
         fontSize: (isFrame ? 13 : el.fontSize) * zoom,
         lineHeight: 1.3,
         fontWeight: isFrame || (el.type === "text" && el.bold) ? 700 : 400,
         color,
-        textAlign: isText ? "left" : isFrame ? "left" : "center",
+        textAlign: isText || isFrame ? "left" : "center",
         background: "transparent",
         border: "none",
         outline: "none",

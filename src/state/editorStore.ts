@@ -50,6 +50,7 @@ export interface EditorState {
   selectedEdges: string[];
   editingId: string | null;
   editingEdgeId: string | null;
+  outlineOpen: boolean;
   pendingConnector: string | null;
   stageSize: { width: number; height: number };
   saving: boolean;
@@ -65,6 +66,8 @@ export interface EditorState {
   clearSelection: () => void;
   setEditingId: (id: string | null) => void;
   setEditingEdgeId: (id: string | null) => void;
+  setOutlineOpen: (open: boolean) => void;
+  toggleOutline: () => void;
   setPendingConnector: (id: string | null) => void;
   setStageSize: (size: { width: number; height: number }) => void;
   setViewport: (viewport: Viewport) => void;
@@ -191,6 +194,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     selectedEdges: [],
     editingId: null,
     editingEdgeId: null,
+    outlineOpen: false,
     pendingConnector: null,
     stageSize: { width: 1200, height: 800 },
     saving: false,
@@ -217,6 +221,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedEdges: [],
         editingId: null,
         editingEdgeId: null,
+        outlineOpen: false,
         pendingConnector: null,
         dirty: false,
         saveError: null,
@@ -236,6 +241,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedEdges: [],
         editingId: null,
         editingEdgeId: null,
+        outlineOpen: false,
         pendingConnector: null,
         canUndo: false,
         canRedo: false,
@@ -272,6 +278,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     setEditingEdgeId: (id) =>
       set({ editingEdgeId: id, ...(id ? { editingId: null } : {}) }),
+
+    setOutlineOpen: (open) => set({ outlineOpen: open }),
+
+    toggleOutline: () => set({ outlineOpen: !get().outlineOpen }),
 
     setPendingConnector: (id) => set({ pendingConnector: id }),
 

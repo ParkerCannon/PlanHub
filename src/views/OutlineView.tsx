@@ -10,6 +10,7 @@ import {
   ListTree,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { elementText } from "@/core/doc";
@@ -257,7 +258,7 @@ function OutlineRow({ node }: { node: ForestNode<CanvasElement> }) {
   );
 }
 
-function CanvasItems() {
+function CanvasItems({ compact = false }: { compact?: boolean }) {
   const doc = useEditorStore((state) => state.doc);
   const setSelection = useEditorStore((state) => state.setSelection);
   const setHierarchy = useEditorStore((state) => state.setHierarchy);
@@ -272,13 +273,15 @@ function CanvasItems() {
   if (!items.length) return null;
 
   return (
-    <section className="mt-10">
+    <section className={compact ? "mt-6" : "mt-10"}>
       <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6f7b8d]">
         <ListPlus size={13} />
         Canvas items
-        <span className="font-normal normal-case tracking-normal text-[#4b5566]">
-          · not in the outline yet
-        </span>
+        {!compact ? (
+          <span className="font-normal normal-case tracking-normal text-[#4b5566]">
+            · not in the outline yet
+          </span>
+        ) : null}
       </div>
       <div className="rounded-xl border border-[#1c222c] bg-[#0f131a] p-2">
         {items.map((element) => {
@@ -315,7 +318,12 @@ function CanvasItems() {
   );
 }
 
-export function OutlineView() {
+interface OutlineViewProps {
+  asPanel?: boolean;
+  onClose?: () => void;
+}
+
+export function OutlineView({ asPanel = false, onClose }: OutlineViewProps = {}) {
   const doc = useEditorStore((state) => state.doc);
   const createTopic = useEditorStore((state) => state.createTopic);
 
@@ -325,25 +333,65 @@ export function OutlineView() {
   if (!doc) return null;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1c222c] bg-[#0e1219] px-4">
-        <ListTree size={16} className="text-[#5eead4]" />
+    <div
+      className={[
+        "flex h-full flex-col overflow-hidden bg-[#0b0e14]",
+        asPanel ? "w-[320px] shrink-0 border-r border-[#1c222c]" : "w-full",
+      ].join(" ")}
+    >
+      <header
+        className={[
+          "flex shrink-0 items-center gap-2 border-b border-[#1c222c] bg-[#0e1219]",
+          asPanel ? "h-11 px-3" : "h-12 px-4",
+        ].join(" ")}
+      >
+        <ListTree size={16} className="shrink-0 text-[#5eead4]" />
         <span className="text-sm font-medium text-[#e6eaf2]">Outline</span>
-        <span className="text-xs text-[#6f7b8d]">
-          {topicCount} {topicCount === 1 ? "topic" : "topics"}
+        <span className="text-xs tabular-nums text-[#6f7b8d]">
+          {topicCount}
         </span>
-        <button
-          type="button"
-          onClick={() => createTopic(null)}
-          className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-[#232a36] bg-[#11151d] px-3 text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
-        >
-          <Plus size={14} />
-          Add root topic
-        </button>
+        {asPanel ? (
+          <>
+            <button
+              type="button"
+              onClick={() => createTopic(null)}
+              aria-label="Add root topic"
+              title="Add root topic"
+              className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg border border-[#232a36] bg-[#11151d] text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
+            >
+              <Plus size={14} />
+            </button>
+            {onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close outline panel"
+                title="Close outline panel"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+              >
+                <X size={15} />
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => createTopic(null)}
+            className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-[#232a36] bg-[#11151d] px-3 text-xs text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
+          >
+            <Plus size={14} />
+            Add root topic
+          </button>
+        )}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-        <div className="mx-auto max-w-3xl">
+      <div
+        className={[
+          "min-h-0 flex-1 overflow-y-auto",
+          asPanel ? "px-2.5 py-3" : "px-6 py-6",
+        ].join(" ")}
+      >
+        <div className={asPanel ? "" : "mx-auto max-w-3xl"}>
           {roots.length ? (
             <div role="tree" aria-label="Outline" className="space-y-0.5">
               {roots.map((root) => (
@@ -351,7 +399,12 @@ export function OutlineView() {
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#2a3342] bg-[#0f131a]/60 px-6 py-14 text-center">
+            <div
+              className={[
+                "flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#2a3342] bg-[#0f131a]/60 text-center",
+                asPanel ? "px-4 py-8" : "px-6 py-14",
+              ].join(" ")}
+            >
               <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5eead4]/10 text-[#5eead4]">
                 <ListTree size={22} />
               </div>
@@ -359,9 +412,14 @@ export function OutlineView() {
                 Turn thoughts into an outline
               </h2>
               <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#8b95a7]">
-                Add a root topic, then use <kbd className="rounded border border-[#232a36] bg-[#0e1219] px-1 py-0.5 text-[10px]">Enter</kbd>{" "}
+                Add a root topic, then use{" "}
+                <kbd className="rounded border border-[#232a36] bg-[#0e1219] px-1 py-0.5 text-[10px]">
+                  Enter
+                </kbd>{" "}
                 for siblings and{" "}
-                <kbd className="rounded border border-[#232a36] bg-[#0e1219] px-1 py-0.5 text-[10px]">Tab</kbd>{" "}
+                <kbd className="rounded border border-[#232a36] bg-[#0e1219] px-1 py-0.5 text-[10px]">
+                  Tab
+                </kbd>{" "}
                 to nest. Canvas items below can join the tree at any time.
               </p>
               <button
@@ -375,7 +433,7 @@ export function OutlineView() {
             </div>
           )}
 
-          <CanvasItems />
+          <CanvasItems compact={asPanel} />
         </div>
       </div>
     </div>

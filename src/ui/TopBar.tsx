@@ -77,6 +77,8 @@ export function TopBar({ onExit, onError }: Props) {
   const savedAt = useEditorStore((state) => state.savedAt);
   const saveError = useEditorStore((state) => state.saveError);
   const setActiveView = useEditorStore((state) => state.setActiveView);
+  const outlineOpen = useEditorStore((state) => state.outlineOpen);
+  const setOutlineOpen = useEditorStore((state) => state.setOutlineOpen);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
   const zoomBy = useEditorStore((state) => state.zoomBy);
@@ -154,13 +156,25 @@ export function TopBar({ onExit, onError }: Props) {
       <div className="flex items-center rounded-lg border border-[#232a36] bg-[#11151d] p-0.5">
         {VIEWS.map((view) => {
           const Icon = view.icon;
-          const active = activeView === view.id;
+          const isOutline = view.id === "outline";
+          const active = isOutline ? outlineOpen : activeView === view.id;
           return (
             <button
               key={view.id}
               type="button"
-              onClick={() => setActiveView(view.id)}
-              title={`${view.label} view`}
+              onClick={() => {
+                if (isOutline) {
+                  if (activeView !== "canvas") {
+                    setActiveView("canvas");
+                    setOutlineOpen(true);
+                  } else {
+                    setOutlineOpen(!outlineOpen);
+                  }
+                  return;
+                }
+                setActiveView(view.id);
+              }}
+              title={isOutline ? "Toggle outline panel" : `${view.label} view`}
               aria-pressed={active}
               className={[
                 "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors",

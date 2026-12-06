@@ -32,17 +32,23 @@ outline, mind map, board, table, timeline, diagram.
 - Rich color palettes for shapes, notes, text and lines
 - Edit any text in place: double-click, or select and press `Enter` / `F2`;
   connector labels open the same way, and `Escape` reverts an edit
+- Sticky-note and shape text is centered by default; while editing, the canvas
+  text is hidden so only one centered editor is visible
 - Grouping (move/select together) and one-key framing of a selection
 - Full undo/redo history with keyboard shortcuts
 - Duplicate, delete, nudge, bring-to-front / send-to-back
 
 **Thinking & structure**
 
-- **Outline view** — a keyboard-first tree editor: `Enter` for siblings,
+- **Outline panel** — a keyboard-first tree editor: `Enter` for siblings,
   `Tab` / `Shift+Tab` to demote/promote, `Alt+↑/↓` to reorder, `F2` to rename.
+  It docks as a collapsible side panel beside the canvas, so you can rearrange
+  the tree while the board stays visible.
 - **Mind map view** — a computed right-facing tree with pan/zoom/fit, per-branch
   focus, collapse, and inline editing. Layout is derived, never persisted, so
-  canvas positions stay untouched.
+  canvas positions stay untouched. Navigate with a back-to-canvas button,
+  clickable breadcrumbs, an all-topics reset and a jump-to selector; open the
+  outline panel from the same header.
 - **Quick capture** (`N`) — dump one idea per line and drop them onto the canvas
   as sticky notes in one gesture.
 - **Frames** and **groups** for spatial organization.
@@ -118,16 +124,20 @@ npm run tauri build    # native installer/bundle
 | Action              | Shortcut        |
 | ------------------- | --------------- |
 | Canvas view         | `1`             |
-| Outline view        | `2`             |
+| Toggle outline panel| `2`             |
 | Mind map view       | `3`             |
 | Quick capture       | `N`             |
 | Frame selection     | `Ctrl/Cmd + G`  |
 | Group selection     | `Ctrl/Cmd + Shift + G` |
 
+The outline panel docks on the left of the canvas; `2` or the toolbar Outline
+button toggles it, and its close button collapses it without leaving the board.
 In the outline, use `Enter` for a sibling, `Tab` / `Shift+Tab` to
 demote/promote, `Alt+↑/↓` to reorder, `F2` to rename and `Delete` to remove.
 In the mind map, double-click a card to rename, and use the per-card controls to
-add a child, collapse a branch or focus it.
+add a child, collapse a branch or focus it. The mind-map header also has a
+back-to-canvas button, clickable breadcrumbs, an all-topics reset, a jump-to
+selector and an outline shortcut.
 
 ### Canvas tools
 
