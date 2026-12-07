@@ -17,6 +17,9 @@ export interface Rect {
 
 export type ShapeKind = "rect" | "ellipse" | "diamond";
 
+/** Shapes available when creating a new outline or mind-map topic. */
+export type TopicShape = ShapeKind | "sticky" | "text";
+
 /** The projection currently shown in the editor. */
 export type WorkspaceView = "canvas" | "outline" | "mindmap";
 

@@ -1,6 +1,11 @@
 import { elementText } from "@/core/doc";
 import { buildForest, type ForestNode } from "@/core/hierarchy";
-import type { CanvasElement, Doc, ElementId } from "@/core/types";
+import type {
+  CanvasElement,
+  Doc,
+  ElementId,
+  TopicShape,
+} from "@/core/types";
 
 export const MINDMAP_CARD_WIDTH = 208;
 export const MINDMAP_CARD_HEIGHT = 56;
@@ -17,7 +22,15 @@ export interface MindmapCard {
   hasChildren: boolean;
   collapsed: boolean;
   text: string;
+  shape: TopicShape;
   isRoot: boolean;
+}
+
+export function topicShapeOf(element: CanvasElement): TopicShape {
+  if (element.type === "sticky") return "sticky";
+  if (element.type === "text") return "text";
+  if (element.type === "shape") return element.shape;
+  return "rect";
 }
 
 export interface MindmapEdge {
@@ -98,6 +111,7 @@ export function layoutMindmap(
       hasChildren: item.node.children.length > 0,
       collapsed: element.hierarchy?.collapsed ?? false,
       text: elementText(element),
+      shape: topicShapeOf(element),
       isRoot: depth === 0,
     });
 

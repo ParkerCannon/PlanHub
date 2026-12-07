@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Clock,
   FilePlus2,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -16,6 +17,7 @@ interface Props {
   onOpen: (id: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => void | Promise<void>;
 }
 
 function relativeTime(timestamp: number): string {
@@ -30,8 +32,39 @@ function relativeTime(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
-export function Library({ docs, loading, onOpen, onCreate, onDelete }: Props) {
+export function Library({
+  docs,
+  loading,
+  onOpen,
+  onCreate,
+  onDelete,
+  onRename,
+}: Props) {
   const [query, setQuery] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const cancelRename = useRef(false);
+
+  const startRename = (doc: DocMeta) => {
+    cancelRename.current = false;
+    setRenamingId(doc.id);
+    setRenameValue(doc.title || "");
+  };
+
+  const commitRename = (doc: DocMeta, raw: string) => {
+    if (cancelRename.current) {
+      cancelRename.current = false;
+      setRenamingId(null);
+      return;
+    }
+    const next = raw.trim();
+    setRenamingId(null);
+    if (!next) {
+      setRenameValue(doc.title || "");
+      return;
+    }
+    if (next !== (doc.title || "")) void onRename(doc.id, next);
+  };
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -159,8 +192,12 @@ export function Library({ docs, loading, onOpen, onCreate, onDelete }: Props) {
                 key={doc.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => onOpen(doc.id)}
+                onClick={() => {
+                  if (renamingId === doc.id) return;
+                  onOpen(doc.id);
+                }}
                 onKeyDown={(event) => {
+                  if (renamingId === doc.id) return;
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     onOpen(doc.id);
@@ -169,9 +206,43 @@ export function Library({ docs, loading, onOpen, onCreate, onDelete }: Props) {
                 className="group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-[#1c222c] bg-[#11151d] p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#5eead4]/30 hover:bg-[#131924] focus:outline-none focus:ring-2 focus:ring-[#5eead4]/40"
               >
                 <div className="mb-8">
-                  <h3 className="line-clamp-2 pr-8 text-sm font-medium text-[#e6eaf2]">
-                    {doc.title || "Untitled board"}
-                  </h3>
+                  {renamingId === doc.id ? (
+                    <input
+                      autoFocus
+                      value={renameValue}
+                      spellCheck={false}
+                      aria-label="Board name"
+                      placeholder="Untitled board"
+                      onClick={(event) => event.stopPropagation()}
+                      onMouseDown={(event) => event.stopPropagation()}
+                      onChange={(event) => setRenameValue(event.target.value)}
+                      onBlur={(event) => commitRename(doc, event.currentTarget.value)}
+                      onKeyDown={(event) => {
+                        event.stopPropagation();
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          event.currentTarget.blur();
+                        }
+                        if (event.key === "Escape") {
+                          event.preventDefault();
+                          cancelRename.current = true;
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      className="h-8 w-full rounded-lg border border-[#5eead4]/40 bg-[#0e1219] px-2 pr-16 text-sm font-medium text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d]"
+                    />
+                  ) : (
+                    <h3
+                      onDoubleClick={(event) => {
+                        event.stopPropagation();
+                        startRename(doc);
+                      }}
+                      title="Double-click to rename"
+                      className="line-clamp-2 pr-16 text-sm font-medium text-[#e6eaf2]"
+                    >
+                      {doc.title || "Untitled board"}
+                    </h3>
+                  )}
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-[11px] text-[#6f7b8d]">
@@ -183,6 +254,18 @@ export function Library({ docs, loading, onOpen, onCreate, onDelete }: Props) {
                     <ArrowRight size={12} />
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    startRename(doc);
+                  }}
+                  title="Rename board"
+                  aria-label={`Rename ${doc.title || "Untitled board"}`}
+                  className="absolute right-10 top-3 flex h-7 w-7 items-center justify-center rounded-lg text-[#6f7b8d] opacity-0 transition-all hover:bg-[#5eead4]/10 hover:text-[#5eead4] group-hover:opacity-100"
+                >
+                  <Pencil size={14} />
+                </button>
                 <button
                   type="button"
                   onClick={(event) => {

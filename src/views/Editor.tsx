@@ -39,7 +39,7 @@ export function Editor({ onExit, onError }: Props) {
   useEffect(() => {
     if (doc?.preferences.activeView !== "outline") return;
     const state = useEditorStore.getState();
-    state.setActiveView("canvas");
+    state.setActiveView("mindmap");
     state.setOutlineOpen(true);
   }, [doc?.preferences.activeView]);
 
@@ -107,8 +107,8 @@ export function Editor({ onExit, onError }: Props) {
         if (key === "1") {
           state.setActiveView("canvas");
         } else if (key === "2") {
-          if (state.doc.preferences.activeView !== "canvas") {
-            state.setActiveView("canvas");
+          if (state.doc.preferences.activeView !== "mindmap") {
+            state.setActiveView("mindmap");
             state.setOutlineOpen(true);
           } else {
             state.toggleOutline();
@@ -188,7 +188,7 @@ export function Editor({ onExit, onError }: Props) {
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b0e14]">
       <TopBar onExit={onExit} onError={onError} />
       <div className="flex min-h-0 flex-1">
-        {activeView === "canvas" && outlineOpen ? (
+        {activeView === "mindmap" && outlineOpen ? (
           <OutlineView asPanel onClose={() => setOutlineOpen(false)} />
         ) : null}
         <div className="relative min-w-0 flex-1">

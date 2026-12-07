@@ -157,15 +157,17 @@ export function TopBar({ onExit, onError }: Props) {
         {VIEWS.map((view) => {
           const Icon = view.icon;
           const isOutline = view.id === "outline";
-          const active = isOutline ? outlineOpen : activeView === view.id;
+          const active = isOutline
+            ? outlineOpen && activeView === "mindmap"
+            : activeView === view.id;
           return (
             <button
               key={view.id}
               type="button"
               onClick={() => {
                 if (isOutline) {
-                  if (activeView !== "canvas") {
-                    setActiveView("canvas");
+                  if (activeView !== "mindmap") {
+                    setActiveView("mindmap");
                     setOutlineOpen(true);
                   } else {
                     setOutlineOpen(!outlineOpen);
@@ -174,7 +176,7 @@ export function TopBar({ onExit, onError }: Props) {
                 }
                 setActiveView(view.id);
               }}
-              title={isOutline ? "Toggle outline panel" : `${view.label} view`}
+              title={isOutline ? "Toggle mind-map outline" : `${view.label} view`}
               aria-pressed={active}
               className={[
                 "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors",

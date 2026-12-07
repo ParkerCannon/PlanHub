@@ -3,14 +3,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Circle,
   Crosshair,
+  Diamond,
   ListTree,
   Maximize2,
   Minus,
   Plus,
+  Square,
+  StickyNote,
   Target,
+  Type,
   Workflow,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { elementText } from "@/core/doc";
 import { buildForest } from "@/core/hierarchy";
 import {
@@ -18,7 +24,7 @@ import {
   type MindmapCard,
   type MindmapLayout,
 } from "@/core/mindmap";
-import type { CanvasElement } from "@/core/types";
+import type { CanvasElement, TopicShape } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
 
 interface Size {
@@ -29,6 +35,47 @@ interface Size {
 const MIN_SCALE = 0.15;
 const MAX_SCALE = 2.5;
 const FIT_PADDING = 72;
+
+const SHAPE_META: Record<
+  TopicShape,
+  { label: string; icon: LucideIcon; radius: string; surface: string }
+> = {
+  sticky: {
+    label: "Sticky note",
+    icon: StickyNote,
+    radius: "rounded-xl",
+    surface: "border-[#f3cf6b]/30 bg-[#211d10] text-[#f6e7b6]",
+  },
+  rect: {
+    label: "Rectangle",
+    icon: Square,
+    radius: "rounded-md",
+    surface: "border-[#2a3342] bg-[#11151d] text-[#dbe2ec]",
+  },
+  ellipse: {
+    label: "Ellipse",
+    icon: Circle,
+    radius: "rounded-full",
+    surface: "border-[#38bdf8]/25 bg-[#0f1a22] text-[#dbeafe]",
+  },
+  diamond: {
+    label: "Diamond",
+    icon: Diamond,
+    radius: "rounded-[12px]",
+    surface: "border-[#a78bfa]/35 bg-[#171325] text-[#e9e2ff]",
+  },
+  text: {
+    label: "Text",
+    icon: Type,
+    radius: "rounded-md",
+    surface: "border-transparent bg-transparent text-[#dbe2ec]",
+  },
+};
+
+const TOPIC_SHAPES = (Object.keys(SHAPE_META) as TopicShape[]).map((id) => ({
+  id,
+  ...SHAPE_META[id],
+}));
 
 function clampScale(value: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
@@ -51,7 +98,13 @@ function fitTransform(bounds: MindmapLayout["bounds"], size: Size) {
   };
 }
 
-function MindmapCardNode({ card }: { card: MindmapCard }) {
+function MindmapCardNode({
+  card,
+  topicShape,
+}: {
+  card: MindmapCard;
+  topicShape: TopicShape;
+}) {
   const selected = useEditorStore((state) =>
     state.selectedElements.includes(card.id),
   );
@@ -62,6 +115,8 @@ function MindmapCardNode({ card }: { card: MindmapCard }) {
   const commitElementText = useEditorStore((state) => state.commitElementText);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(card.text);
+  const meta = SHAPE_META[card.shape];
+  const ShapeIcon = meta.icon;
 
   const commit = () => {
     setEditing(false);
@@ -94,13 +149,19 @@ function MindmapCardNode({ card }: { card: MindmapCard }) {
         height: card.height,
       }}
       className={[
-        "group flex cursor-default items-center rounded-xl border px-3 text-sm shadow-[0_8px_20px_rgba(0,0,0,0.28)] outline-none transition-colors focus:ring-2 focus:ring-[#5eead4]/40",
+        "group flex cursor-default items-center border px-3 text-sm shadow-[0_8px_20px_rgba(0,0,0,0.28)] outline-none transition-colors focus:ring-2 focus:ring-[#5eead4]/40",
+        meta.radius,
         card.isRoot
           ? "border-[#5eead4]/45 bg-[#10312e] text-[#ccfbf1]"
-          : "border-[#2a3342] bg-[#11151d] text-[#dbe2ec]",
+          : meta.surface,
         selected ? "ring-2 ring-[#5eead4]/50" : "",
       ].join(" ")}
     >
+      <ShapeIcon
+        size={13}
+        className="mr-1.5 shrink-0 opacity-60"
+        aria-hidden="true"
+      />
       {editing ? (
         <input
           autoFocus
@@ -153,9 +214,9 @@ function MindmapCardNode({ card }: { card: MindmapCard }) {
           aria-label="Add child"
           onClick={(event) => {
             event.stopPropagation();
-            createTopic(card.id);
+            createTopic(card.id, topicShape);
           }}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-current opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-60 group-focus:opacity-100"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-current opacity-60 transition-opacity hover:bg-white/10 hover:opacity-100"
         >
           <Plus size={13} />
         </button>
@@ -183,7 +244,8 @@ export function MindMapView() {
   const createTopic = useEditorStore((state) => state.createTopic);
   const setMindmapRoot = useEditorStore((state) => state.setMindmapRoot);
   const setActiveView = useEditorStore((state) => state.setActiveView);
-  const setOutlineOpen = useEditorStore((state) => state.setOutlineOpen);
+  const outlineOpen = useEditorStore((state) => state.outlineOpen);
+  const toggleOutline = useEditorStore((state) => state.toggleOutline);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; viewX: number; viewY: number } | null>(
@@ -191,6 +253,7 @@ export function MindMapView() {
   );
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+  const [topicShape, setTopicShape] = useState<TopicShape>("sticky");
 
   const roots = useMemo(() => (doc ? buildForest(doc) : []), [doc]);
   const storedRoot = doc?.preferences.mindmapRootId ?? null;
@@ -396,18 +459,57 @@ export function MindMapView() {
             </button>
           </span>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveView("canvas");
-            setOutlineOpen(true);
-          }}
-          title="Open outline panel"
-          className="ml-auto flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
-        >
-          <ListTree size={13} />
-          <span className="hidden sm:inline">Outline</span>
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="hidden items-center rounded-lg border border-[#232a36] bg-[#11151d] p-0.5 sm:flex">
+            {TOPIC_SHAPES.map((option) => {
+              const Icon = option.icon;
+              const active = topicShape === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  title={`New topics use ${option.label.toLowerCase()}`}
+                  aria-label={`New ${option.label.toLowerCase()} topics`}
+                  aria-pressed={active}
+                  onClick={() => setTopicShape(option.id)}
+                  className={[
+                    "flex h-6 w-6 items-center justify-center rounded-md transition-colors",
+                    active
+                      ? "bg-[#5eead4]/15 text-[#5eead4]"
+                      : "text-[#8b95a7] hover:bg-white/5 hover:text-[#e6eaf2]",
+                  ].join(" ")}
+                >
+                  <Icon size={13} />
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => createTopic(null, topicShape)}
+            title="Add a root topic in the selected shape"
+            aria-label="Add root topic"
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-[#232a36] bg-[#11151d] text-[#c3ccda] transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
+          >
+            <Plus size={13} />
+          </button>
+          <div className="mx-0.5 h-4 w-px bg-[#232a36]" />
+          <button
+            type="button"
+            onClick={toggleOutline}
+            title={outlineOpen ? "Hide outline panel" : "Show outline panel"}
+            aria-pressed={outlineOpen}
+            className={[
+              "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] transition-colors",
+              outlineOpen
+                ? "bg-[#5eead4]/15 text-[#5eead4]"
+                : "text-[#9aa6b8] hover:bg-white/5 hover:text-[#e6eaf2]",
+            ].join(" ")}
+          >
+            <ListTree size={13} />
+            <span className="hidden sm:inline">Outline</span>
+          </button>
+        </div>
       </div>
 
       <div
@@ -476,7 +578,11 @@ export function MindMapView() {
               })}
             </svg>
             {layout.cards.map((card) => (
-              <MindmapCardNode key={card.id} card={card} />
+              <MindmapCardNode
+                key={card.id}
+                card={card}
+                topicShape={topicShape}
+              />
             ))}
           </div>
         ) : (
@@ -494,7 +600,7 @@ export function MindMapView() {
               </p>
               <button
                 type="button"
-                onClick={() => createTopic(null)}
+                onClick={() => createTopic(null, topicShape)}
                 className="mt-5 flex h-9 items-center gap-2 rounded-lg bg-[#5eead4] px-4 text-sm font-semibold text-[#062420] transition-transform hover:-translate-y-0.5"
               >
                 <Plus size={15} strokeWidth={2.4} />

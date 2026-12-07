@@ -21,6 +21,14 @@ export async function saveDocument(doc: Doc): Promise<void> {
   await getAdapter().save(doc);
 }
 
+export async function renameDocument(id: string, title: string): Promise<void> {
+  const doc = await loadDocument(id);
+  if (!doc) throw new Error("That board could not be found.");
+  const next = title.trim() || "Untitled board";
+  if (next === doc.title) return;
+  await getAdapter().save({ ...doc, title: next, updatedAt: Date.now() });
+}
+
 export async function deleteDocument(id: string): Promise<void> {
   await getAdapter().remove(id);
 }

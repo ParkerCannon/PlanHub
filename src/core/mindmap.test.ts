@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createDocument, createSticky } from "@/core/doc";
+import {
+  createDocument,
+  createShape,
+  createSticky,
+  createText,
+} from "@/core/doc";
 import { layoutMindmap, MINDMAP_CARD_HEIGHT } from "@/core/mindmap";
 import type { CanvasElement, Doc, ElementHierarchy } from "@/core/types";
 
@@ -69,6 +74,31 @@ describe("mind-map layout", () => {
     const layout = layoutMindmap(doc, "root")!;
     expect(layout.cards.map((card) => card.id)).toEqual(["root"]);
     expect(layout.edges).toEqual([]);
+  });
+
+  it("reports the shape used by each topic", () => {
+    const diamond = createShape("diamond", 0, 0);
+    const text = createText(0, 0);
+    const doc = docWith([
+      topic("root", { parentId: null, order: 0 }, "Root"),
+      {
+        ...diamond,
+        id: "diamond",
+        text: "Decision",
+        hierarchy: { parentId: "root", order: 0 },
+      },
+      {
+        ...text,
+        id: "text",
+        text: "Label",
+        hierarchy: { parentId: "root", order: 1 },
+      },
+    ]);
+    const layout = layoutMindmap(doc, "root")!;
+    const byId = new Map(layout.cards.map((card) => [card.id, card]));
+    expect(byId.get("root")?.shape).toBe("sticky");
+    expect(byId.get("diamond")?.shape).toBe("diamond");
+    expect(byId.get("text")?.shape).toBe("text");
   });
 
   it("falls back to the first root and returns null without a tree", () => {

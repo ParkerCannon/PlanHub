@@ -7,7 +7,13 @@ import {
   type Patch,
 } from "immer";
 import { create } from "zustand";
-import { createFrame, createSticky, nextZ } from "@/core/doc";
+import {
+  createFrame,
+  createShape,
+  createSticky,
+  createText,
+  nextZ,
+} from "@/core/doc";
 import { clamp } from "@/core/geometry";
 import {
   createsCycle,
@@ -22,6 +28,7 @@ import type {
   Doc,
   Edge,
   Tool,
+  TopicShape,
   Vec,
   Viewport,
   WorkspaceView,
@@ -100,10 +107,11 @@ export interface EditorState {
   setTags: (id: string, tags: string[]) => void;
   setNote: (id: string, note: string) => void;
   setNoteDraft: (id: string, note: string) => void;
+  setTextDraft: (id: string, text: string) => void;
   reorderElement: (id: string, direction: "up" | "down") => void;
   promoteElement: (id: string) => void;
   demoteElement: (id: string) => void;
-  createTopic: (parentId: string | null) => void;
+  createTopic: (parentId: string | null, shape?: TopicShape) => void;
   captureNotes: (texts: string[], origin?: Vec) => void;
   createFrameFromSelection: () => void;
   groupSelection: () => void;
@@ -635,6 +643,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
       scheduleSave();
     },
 
+    setTextDraft: (id, text) => {
+      live((draft) => {
+        const el = draft.elements[id];
+        if (!el || el.type === "frame") return;
+        el.text = text;
+      });
+      scheduleSave();
+    },
+
     reorderElement: (id, direction) => {
       commit((draft) => {
         const updates = reorderSiblings(draft, id, direction);
@@ -676,17 +693,37 @@ export const useEditorStore = create<EditorState>((set, get) => {
       });
     },
 
-    createTopic: (parentId) => {
+    createTopic: (parentId, shape = "sticky") => {
       const doc = get().doc;
       if (!doc) return;
 
+      let element: CanvasElement;
+      if (shape === "sticky") {
+        element = createSticky(0, 0);
+      } else if (shape === "text") {
+        element = createText(0, 0);
+        element.width = 260;
+        element.height = 60;
+        element.fontSize = 17;
+      } else {
+        element = createShape(shape, 0, 0);
+      }
+
+      const order = nextOrder(doc, parentId);
       let x = 120;
       let y = 120;
       if (parentId) {
         const parent = doc.elements[parentId];
         if (!parent) return;
         x = parent.x + parent.width + 80;
-        y = parent.y;
+        let maxSiblingBottom = Number.NEGATIVE_INFINITY;
+        for (const el of Object.values(doc.elements)) {
+          if (el.hierarchy?.parentId !== parentId) continue;
+          maxSiblingBottom = Math.max(maxSiblingBottom, el.y + el.height);
+        }
+        y = Number.isFinite(maxSiblingBottom)
+          ? maxSiblingBottom + 24
+          : parent.y;
       } else {
         let maxBottom = Number.NEGATIVE_INFINITY;
         for (const el of Object.values(doc.elements)) {
@@ -696,19 +733,24 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (Number.isFinite(maxBottom)) y = maxBottom + 100;
       }
 
-      const sticky = createSticky(x, y);
-      sticky.z = nextZ(doc);
-      sticky.hierarchy = {
+      element.x = x;
+      element.y = y;
+      element.z = nextZ(doc);
+      element.hierarchy = {
         parentId,
-        order: nextOrder(doc, parentId),
+        order,
         collapsed: false,
       };
 
       commit((draft) => {
-        Object.assign(draft.elements, { [sticky.id]: sticky });
+        if (parentId) {
+          const parent = draft.elements[parentId];
+          if (parent?.hierarchy) parent.hierarchy.collapsed = false;
+        }
+        Object.assign(draft.elements, { [element.id]: element });
       });
       set({
-        selectedElements: [sticky.id],
+        selectedElements: [element.id],
         selectedEdges: [],
         editingId: null,
         editingEdgeId: null,

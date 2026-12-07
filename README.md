@@ -43,23 +43,25 @@ outline, mind map, board, table, timeline, diagram.
 
 - **Outline panel** — a keyboard-first tree editor: `Enter` for siblings,
   `Tab` / `Shift+Tab` to demote/promote, `Alt+↑/↓` to reorder, `F2` to rename.
-  It docks as a collapsible side panel beside the canvas, so you can rearrange
-  the tree while the board stays visible.
+  It docks as a collapsible side panel inside the mind-map view, so you can
+  rearrange the tree while the map stays visible.
 - **Mind map view** — a computed right-facing tree with pan/zoom/fit, per-branch
-  focus, collapse, and inline editing. Layout is derived, never persisted, so
-  canvas positions stay untouched. Navigate with a back-to-canvas button,
-  clickable breadcrumbs, an all-topics reset and a jump-to selector; open the
-  outline panel from the same header.
+  focus, collapse, and inline editing. Choose sticky, rectangle, ellipse,
+  diamond or text topics, and add as many children as you need to any parent.
+  Layout is derived, never persisted, so canvas positions stay untouched.
+  Navigate with a back-to-canvas button, clickable breadcrumbs, an all-topics
+  reset and a jump-to selector; toggle the outline panel from the same header.
 - **Quick capture** (`N`) — dump one idea per line and drop them onto the canvas
   as sticky notes in one gesture.
 - **Frames** and **groups** for spatial organization.
 - **Tags** and long-form **notes** on any object, editable in the inspector.
+  For sticky notes, the notes field edits the text shown on the sticky directly.
 - One object model: a topic is the same element on the canvas, in the outline
   and in the mind map. Canvas-only elements can join the tree at any time.
 
 **App**
 
-- Board library with search, creation and deletion
+- Board library with search, creation, deletion and inline rename
 - JSON import/export with native file dialogs in the desktop app and a
   download/file-picker fallback in the browser
 - Autosave with a visible save status, plus manual save
@@ -131,14 +133,15 @@ npm run tauri build    # native installer/bundle
 | Frame selection     | `Ctrl/Cmd + G`  |
 | Group selection     | `Ctrl/Cmd + Shift + G` |
 
-The outline panel docks on the left of the canvas; `2` or the toolbar Outline
-button toggles it, and its close button collapses it without leaving the board.
-In the outline, use `Enter` for a sibling, `Tab` / `Shift+Tab` to
-demote/promote, `Alt+↑/↓` to reorder, `F2` to rename and `Delete` to remove.
-In the mind map, double-click a card to rename, and use the per-card controls to
+The outline panel docks on the left of the mind map; `2` or the toolbar Outline
+button opens the mind map with the panel visible (or toggles it if you are
+already there), and its close button collapses it. In the outline, use `Enter`
+for a sibling, `Tab` / `Shift+Tab` to demote/promote, `Alt+↑/↓` to reorder, `F2`
+to rename and `Delete` to remove. In the mind map, double-click a card to rename,
+pick the shape for new topics in the path bar, and use the per-card controls to
 add a child, collapse a branch or focus it. The mind-map header also has a
-back-to-canvas button, clickable breadcrumbs, an all-topics reset, a jump-to
-selector and an outline shortcut.
+back-to-canvas button, clickable breadcrumbs, an all-topics reset and a jump-to
+selector.
 
 ### Canvas tools
 

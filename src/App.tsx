@@ -6,6 +6,7 @@ import {
   deleteDocument,
   listDocuments,
   loadDocument,
+  renameDocument,
   saveDocument,
 } from "@/data/repository";
 import { useEditorStore } from "@/state/editorStore";
@@ -87,6 +88,20 @@ export default function App() {
     [refresh],
   );
 
+  const renameBoard = useCallback(
+    async (id: string, title: string) => {
+      try {
+        await renameDocument(id, title);
+        await refresh();
+      } catch (cause) {
+        setError(
+          cause instanceof Error ? cause.message : "Failed to rename board.",
+        );
+      }
+    },
+    [refresh],
+  );
+
   const exitEditor = useCallback(async () => {
     const state = useEditorStore.getState();
     const doc = state.doc;
@@ -113,6 +128,7 @@ export default function App() {
           onOpen={openBoard}
           onCreate={createBoard}
           onDelete={removeBoard}
+          onRename={renameBoard}
         />
       ) : (
         <Editor onExit={exitEditor} onError={setError} />

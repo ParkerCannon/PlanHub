@@ -223,30 +223,36 @@ function TagsEditor({ el }: { el: CanvasElement }) {
   );
 }
 
-function NotesEditor({ id, note }: { id: string; note?: string }) {
+function NotesEditor({ el }: { el: CanvasElement }) {
   const setNoteDraft = useEditorStore((state) => state.setNoteDraft);
   const setNote = useEditorStore((state) => state.setNote);
+  const setTextDraft = useEditorStore((state) => state.setTextDraft);
   const beginGesture = useEditorStore((state) => state.beginGesture);
   const endGesture = useEditorStore((state) => state.endGesture);
-  const [value, setValue] = useState(note ?? "");
+  const isSticky = el.type === "sticky";
+  const value = isSticky ? el.text || el.note || "" : (el.note ?? "");
+  const [draft, setDraft] = useState(value);
 
   useEffect(() => {
-    setValue(note ?? "");
-  }, [id, note]);
+    setDraft(value);
+  }, [el.id, value]);
 
   return (
     <textarea
-      value={value}
+      value={draft}
       spellCheck={false}
-      placeholder="Context, links, next steps…"
+      placeholder={
+        isSticky ? "Write the sticky note text…" : "Context, links, next steps…"
+      }
       onFocus={() => beginGesture()}
       onChange={(event) => {
         const next = event.target.value;
-        setValue(next);
-        setNoteDraft(id, next);
+        setDraft(next);
+        if (isSticky) setTextDraft(el.id, next);
+        else setNoteDraft(el.id, next);
       }}
       onBlur={(event) => {
-        setNote(id, event.target.value);
+        if (!isSticky) setNote(el.id, event.target.value);
         endGesture();
       }}
       className="h-24 w-full resize-y rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-2 text-xs leading-relaxed text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
@@ -557,7 +563,12 @@ export function Inspector() {
           </Section>
 
           <Section title="Notes">
-            <NotesEditor key={single.id} id={single.id} note={single.note} />
+            <NotesEditor key={single.id} el={single} />
+            {single.type === "sticky" ? (
+              <p className="mt-2 text-[11px] leading-relaxed text-[#6f7b8d]">
+                This text appears directly on the sticky note.
+              </p>
+            ) : null}
           </Section>
         </>
       ) : null}
