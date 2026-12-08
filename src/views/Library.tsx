@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { DocMeta } from "@/core/types";
+import { UpdateButton } from "@/ui/UpdateButton";
 
 interface Props {
   docs: DocMeta[];
@@ -120,14 +121,17 @@ export function Library({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onCreate}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#5eead4] px-5 text-sm font-semibold text-[#062420] shadow-[0_10px_30px_rgba(94,234,212,0.25)] transition-transform hover:-translate-y-0.5 hover:brightness-105"
-          >
-            <Plus size={17} strokeWidth={2.4} />
-            New board
-          </button>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <UpdateButton />
+            <button
+              type="button"
+              onClick={onCreate}
+              className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#5eead4] px-5 text-sm font-semibold text-[#062420] shadow-[0_10px_30px_rgba(94,234,212,0.25)] transition-transform hover:-translate-y-0.5 hover:brightness-105"
+            >
+              <Plus size={17} strokeWidth={2.4} />
+              New board
+            </button>
+          </div>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

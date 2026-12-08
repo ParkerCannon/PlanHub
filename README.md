@@ -62,6 +62,8 @@ outline, mind map, board, table, timeline, diagram.
 **App**
 
 - Board library with search, creation, deletion and inline rename
+- One-click update check against GitHub releases, with a download link when a
+  newer version is published
 - JSON import/export with native file dialogs in the desktop app and a
   download/file-picker fallback in the browser
 - Autosave with a visible save status, plus manual save
@@ -83,10 +85,20 @@ outline, mind map, board, table, timeline, diagram.
 
 ## Getting started
 
+### Quick start (no terminal needed)
+
+- **Windows:** double-click **`Start PlanHub.cmd`**.
+- **macOS / Linux:** run `./Start PlanHub.sh`.
+
+The launcher checks for Node.js, installs the npm dependencies the first time
+(and again whenever `package-lock.json` changes), then starts the desktop app.
+If Rust is not installed it falls back to the browser preview. Pass `--browser`
+to force the browser preview, or `--install-only` to only set up dependencies.
+
 ### Prerequisites
 
-- **Node.js 20+** and npm
-- **Rust** (stable) with the Tauri v2 system dependencies
+- **Node.js 20+** and npm (required for every launch)
+- **Rust** (stable) with the Tauri v2 system dependencies (desktop app only)
 - **Windows:** WebView2 (preinstalled on current Windows 10/11) and the
   Microsoft C++ Build Tools for the Rust toolchain
 
@@ -119,6 +131,15 @@ This launches the Tauri shell and stores boards in a local SQLite database.
 npm run build          # typecheck + web bundle
 npm run tauri build    # native installer/bundle
 ```
+
+### Updates
+
+Press **Check for updates** in the board library. PlanHub compares the running
+version with the latest GitHub release and, when a newer version exists, offers
+a button that opens the release download page. The check is read-only — nothing
+is downloaded or installed automatically, and PlanHub still works fully
+offline. Until the first release is published the check reports that no
+releases are available yet.
 
 ## Keyboard shortcuts
 
@@ -200,7 +221,9 @@ src/
   state/      Zustand editor store, history, autosave
   ui/         Toolbar, top bar, inspector, quick capture
   views/      Library, Editor, Outline and Mind map views
+scripts/      Launcher that installs dependencies and starts the app
 src-tauri/    Rust shell, SQLite migrations, Tauri config and icons
+Start PlanHub.cmd / .sh   One-click launchers for Windows and macOS/Linux
 ```
 
 ## Roadmap
