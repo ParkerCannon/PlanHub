@@ -7,6 +7,7 @@ import {
   type Patch,
 } from "immer";
 import { create } from "zustand";
+import { errorMessage } from "@/core/errors";
 import {
   createFrame,
   createShape,
@@ -154,7 +155,7 @@ async function persistNow(): Promise<void> {
   } catch (error) {
     useEditorStore.setState({
       saving: false,
-      saveError: error instanceof Error ? error.message : String(error),
+      saveError: errorMessage(error, "Could not save this board."),
     });
   }
 }

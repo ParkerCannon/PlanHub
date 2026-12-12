@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { createDocument } from "@/core/doc";
+import { errorMessage } from "@/core/errors";
 import type { DocMeta } from "@/core/types";
 import {
   deleteDocument,
@@ -28,7 +29,7 @@ export default function App() {
       setError(null);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Failed to read saved boards.",
+        errorMessage(cause, "Failed to read saved boards."),
       );
     } finally {
       setLoading(false);
@@ -51,7 +52,7 @@ export default function App() {
         useEditorStore.getState().openDoc(doc);
         setScreen("editor");
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Failed to open board.");
+        setError(errorMessage(cause, "Failed to open board."));
       }
     },
     [refresh],
@@ -65,7 +66,7 @@ export default function App() {
       setScreen("editor");
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Failed to create board.",
+        errorMessage(cause, "Failed to create board."),
       );
     }
   }, []);
@@ -81,7 +82,7 @@ export default function App() {
         await refresh();
       } catch (cause) {
         setError(
-          cause instanceof Error ? cause.message : "Failed to delete board.",
+          errorMessage(cause, "Failed to delete board."),
         );
       }
     },
@@ -95,7 +96,7 @@ export default function App() {
         await refresh();
       } catch (cause) {
         setError(
-          cause instanceof Error ? cause.message : "Failed to rename board.",
+          errorMessage(cause, "Failed to rename board."),
         );
       }
     },
@@ -110,7 +111,7 @@ export default function App() {
         await saveDocument(doc);
       } catch (cause) {
         setError(
-          cause instanceof Error ? cause.message : "Failed to save board.",
+          errorMessage(cause, "Failed to save board."),
         );
       }
     }

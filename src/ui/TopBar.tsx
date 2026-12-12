@@ -14,6 +14,7 @@ import {
   Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { errorMessage } from "@/core/errors";
 import { newId } from "@/core/ids";
 import type { WorkspaceView } from "@/core/types";
 import { saveDocument } from "@/data/repository";
@@ -104,7 +105,7 @@ export function TopBar({ onExit, onError }: Props) {
     try {
       await exportDocument(doc);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Could not export board.");
+      onError(errorMessage(error, "Could not export board."));
     } finally {
       setTransferring(false);
     }
@@ -122,7 +123,7 @@ export function TopBar({ onExit, onError }: Props) {
       await saveDocument(copy);
       state.openDoc(copy);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Could not import board.");
+      onError(errorMessage(error, "Could not import board."));
     } finally {
       setTransferring(false);
     }
