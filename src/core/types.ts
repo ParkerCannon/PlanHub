@@ -50,6 +50,12 @@ export interface BaseElement {
   groupId?: string;
   /** Long-form personal notes, shown in the inspector. */
   note?: string;
+  /**
+   * Where the element lives. `"topic"` elements were created in the outline or
+   * mind map and are intentionally hidden from the canvas. Absent means the
+   * element belongs to the canvas (and may also join the outline tree).
+   */
+  scope?: "topic";
 }
 
 export interface ShapeElement extends BaseElement {

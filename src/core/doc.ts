@@ -131,6 +131,16 @@ export function elementText(el: CanvasElement): string {
   return el.type === "frame" ? el.title : el.text;
 }
 
+/** True when the element should be drawn on the canvas projection. */
+export function isCanvasVisible(el: CanvasElement): boolean {
+  return el.scope !== "topic";
+}
+
+/** Every element that belongs to the canvas, in no particular order. */
+export function canvasElements(doc: Doc): CanvasElement[] {
+  return Object.values(doc.elements).filter(isCanvasVisible);
+}
+
 export function isEditableText(el: CanvasElement): boolean {
   return el.type !== "frame";
 }

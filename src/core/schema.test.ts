@@ -71,6 +71,14 @@ describe("document schema", () => {
     expect(doc.elements.canvas_only.hierarchy).toBeUndefined();
   });
 
+  it("round-trips topic-scoped elements", () => {
+    const topic = createSticky(0, 0);
+    topic.id = "topic";
+    topic.scope = "topic";
+    const doc = parseDoc(createDocumentWith({ topic }));
+    expect(doc.elements.topic.scope).toBe("topic");
+  });
+
   it("parses frames, tags and notes", () => {
     const frame = createFrame(0, 0);
     frame.id = "frame";

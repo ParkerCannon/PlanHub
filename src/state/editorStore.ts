@@ -35,6 +35,7 @@ import type {
   WorkspaceView,
 } from "@/core/types";
 import { saveDocument } from "@/data/repository";
+import { commitActiveTextEdit } from "@/state/textEditing";
 
 // Immer's structural-sharing plugins are opt-in. Without this, every
 // patch-based edit (and therefore undo/redo) throws at runtime.
@@ -215,6 +216,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     canRedo: false,
 
     openDoc: (doc) => {
+      commitActiveTextEdit();
       undoStack = [];
       redoStack = [];
       gestureBase = null;
@@ -241,6 +243,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     closeDoc: () => {
+      commitActiveTextEdit();
       flushSave();
       undoStack = [];
       redoStack = [];
@@ -259,6 +262,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     setTool: (tool) => {
+      if (tool !== get().tool) commitActiveTextEdit();
       set({
         tool,
         editingId: null,
@@ -267,27 +271,35 @@ export const useEditorStore = create<EditorState>((set, get) => {
       });
     },
 
-    setSelection: (elements, edges = []) =>
+    setSelection: (elements, edges = []) => {
+      commitActiveTextEdit();
       set({
         selectedElements: elements,
         selectedEdges: edges,
         editingId: null,
         editingEdgeId: null,
-      }),
+      });
+    },
 
-    clearSelection: () =>
+    clearSelection: () => {
+      commitActiveTextEdit();
       set({
         selectedElements: [],
         selectedEdges: [],
         editingId: null,
         editingEdgeId: null,
-      }),
+      });
+    },
 
-    setEditingId: (id) =>
-      set({ editingId: id, ...(id ? { editingEdgeId: null } : {}) }),
+    setEditingId: (id) => {
+      if (id !== get().editingId) commitActiveTextEdit();
+      set({ editingId: id, ...(id ? { editingEdgeId: null } : {}) });
+    },
 
-    setEditingEdgeId: (id) =>
-      set({ editingEdgeId: id, ...(id ? { editingId: null } : {}) }),
+    setEditingEdgeId: (id) => {
+      if (id !== get().editingEdgeId) commitActiveTextEdit();
+      set({ editingEdgeId: id, ...(id ? { editingId: null } : {}) });
+    },
 
     setOutlineOpen: (open) => set({ outlineOpen: open }),
 
@@ -339,6 +351,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setActiveView: (view) => {
       const doc = get().doc;
       if (!doc || doc.preferences.activeView === view) return;
+      commitActiveTextEdit();
       set({
         doc: { ...doc, preferences: { ...doc.preferences, activeView: view } },
         dirty: true,
@@ -360,6 +373,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     addElement: (element, options) => {
+      commitActiveTextEdit();
       commit((draft) => {
         Object.assign(draft.elements, { [element.id]: element });
       });
@@ -374,6 +388,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     addElements: (elements, options) => {
       if (!elements.length) return;
+      commitActiveTextEdit();
       commit((draft) => {
         for (const element of elements) {
           Object.assign(draft.elements, { [element.id]: element });
@@ -595,8 +610,20 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (draft.preferences.mindmapRootId === id) {
           draft.preferences.mindmapRootId = null;
         }
+        if (el.scope === "topic") {
+          // Topic-only elements have nowhere else to live, so removing them
+          // from the tree removes the element itself.
+          delete draft.elements[id];
+          for (const [edgeId, edge] of Object.entries(draft.edges)) {
+            if (edge.from === id || edge.to === id) delete draft.edges[edgeId];
+          }
+          return;
+        }
         delete el.hierarchy;
       });
+      if (get().selectedElements.includes(id)) {
+        set({ selectedElements: [], selectedEdges: [] });
+      }
     },
 
     toggleCollapsed: (id) => {
@@ -737,6 +764,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       element.x = x;
       element.y = y;
       element.z = nextZ(doc);
+      element.scope = "topic";
       element.hierarchy = {
         parentId,
         order,

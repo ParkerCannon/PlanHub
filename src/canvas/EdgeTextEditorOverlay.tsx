@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Edge, Vec, Viewport } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
+import { registerActiveTextEdit } from "@/state/textEditing";
 
 interface Props {
   edge: Edge;
@@ -43,6 +44,14 @@ export function EdgeTextEditorOverlay({ edge, from, to, viewport }: Props) {
     settled.current = true;
     useEditorStore.getState().setEditingEdgeId(null);
   };
+
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(() => {
+    registerActiveTextEdit(() => commitRef.current());
+    return () => registerActiveTextEdit(null);
+  }, []);
 
   return (
     <textarea

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CanvasElement, Viewport } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
+import { registerActiveTextEdit } from "@/state/textEditing";
 
 interface Props {
   el: CanvasElement;
@@ -71,6 +72,14 @@ export function TextEditorOverlay({ el, viewport }: Props) {
     }
     state.setEditingId(null);
   };
+
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  useEffect(() => {
+    registerActiveTextEdit(() => finishRef.current());
+    return () => registerActiveTextEdit(null);
+  }, []);
 
   const handleInput = (next: string) => {
     setValue(next);

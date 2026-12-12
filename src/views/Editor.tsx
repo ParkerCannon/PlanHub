@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Zap } from "lucide-react";
 import { CanvasStage } from "@/canvas/CanvasStage";
+import { isCanvasVisible } from "@/core/doc";
 import type { Tool } from "@/core/types";
 import { flushSave, useEditorStore } from "@/state/editorStore";
 import { Inspector } from "@/ui/Inspector";
@@ -97,7 +98,11 @@ export function Editor({ onExit, onError }: Props) {
         }
         if (view === "canvas" && key === "a") {
           event.preventDefault();
-          state.setSelection(Object.keys(state.doc.elements));
+          state.setSelection(
+            Object.values(state.doc.elements)
+              .filter(isCanvasVisible)
+              .map((element) => element.id),
+          );
         }
         return;
       }

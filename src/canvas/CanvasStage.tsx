@@ -8,7 +8,14 @@ import { EdgeTextEditorOverlay } from "@/canvas/EdgeTextEditorOverlay";
 import { ElementNode } from "@/canvas/ElementNode";
 import { SelectionTransformer } from "@/canvas/SelectionTransformer";
 import { TextEditorOverlay } from "@/canvas/TextEditorOverlay";
-import { createFrame, createShape, createSticky, createText, nextZ } from "@/core/doc";
+import {
+  createFrame,
+  createShape,
+  createSticky,
+  createText,
+  isCanvasVisible,
+  nextZ,
+} from "@/core/doc";
 import {
   borderPoint,
   clamp,
@@ -29,7 +36,36 @@ type Gesture =
       ids: string[];
       moved: boolean;
     }
-  | { kind: "marquee"; start: Vec; additive: boolean };
+  | { kind: "marquee"; start: Vec; additive: boolean }
+  | { kind: "create"; tool: CreateTool; start: Vec };
+
+type CreateTool = "rect" | "ellipse" | "diamond" | "frame" | "sticky" | "text";
+
+const CREATE_TOOLS: readonly CreateTool[] = [
+  "rect",
+  "ellipse",
+  "diamond",
+  "frame",
+  "sticky",
+  "text",
+];
+
+function isCreateTool(tool: Tool): tool is CreateTool {
+  return (CREATE_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Drags shorter than this are treated as a click and use the default size. */
+const MIN_DRAG_SIZE = 6;
+
+/** Smallest size a dragged-out element can have. */
+const MIN_ELEMENT_SIZE: Record<CreateTool, { width: number; height: number }> = {
+  rect: { width: 40, height: 40 },
+  ellipse: { width: 40, height: 40 },
+  diamond: { width: 40, height: 40 },
+  frame: { width: 160, height: 100 },
+  sticky: { width: 80, height: 80 },
+  text: { width: 80, height: 28 },
+};
 
 const GRID_SIZE = 28;
 
@@ -71,6 +107,9 @@ export function CanvasStage() {
   const gestureRef = useRef<Gesture | null>(null);
   const spaceRef = useRef(false);
   const [marquee, setMarquee] = useState<WorldRect | null>(null);
+  const [placement, setPlacement] = useState<{ tool: CreateTool; rect: WorldRect } | null>(
+    null,
+  );
   const [cursorWorld, setCursorWorld] = useState<Vec | null>(null);
 
   useEffect(() => {
@@ -126,47 +165,83 @@ export function CanvasStage() {
     return null;
   }, []);
 
-  const createAt = useCallback((world: Vec, activeTool: Tool) => {
-    const state = useEditorStore.getState();
-    const current = state.doc;
-    if (!current) return;
-    const z = nextZ(current);
-    let element: CanvasElement | null = null;
-    let edit = false;
+  const createAt = useCallback(
+    (anchor: Vec, activeTool: CreateTool, dragRect?: WorldRect) => {
+      const state = useEditorStore.getState();
+      const current = state.doc;
+      if (!current) return;
+      const z = nextZ(current);
+      const minimum = MIN_ELEMENT_SIZE[activeTool];
+      const dragged =
+        dragRect !== undefined &&
+        (dragRect.width >= MIN_DRAG_SIZE || dragRect.height >= MIN_DRAG_SIZE);
+      const bounds = dragged
+        ? {
+            x: dragRect.x,
+            y: dragRect.y,
+            width: Math.max(minimum.width, dragRect.width),
+            height: Math.max(minimum.height, dragRect.height),
+          }
+        : null;
+      let element: CanvasElement | null = null;
+      let edit = false;
 
-    if (activeTool === "sticky") {
-      element = createSticky(world.x - 90, world.y - 90);
-      edit = true;
-    } else if (activeTool === "text") {
-      element = createText(world.x, world.y - 22);
-      edit = true;
-    } else if (activeTool === "frame") {
-      const frame = createFrame(world.x - 80, world.y - 40);
-      let minZ = 0;
-      for (const item of Object.values(current.elements)) {
-        minZ = Math.min(minZ, item.z);
+      if (activeTool === "sticky") {
+        element = bounds
+          ? createSticky(bounds.x, bounds.y)
+          : createSticky(anchor.x - 90, anchor.y - 90);
+        if (bounds) {
+          element.width = bounds.width;
+          element.height = bounds.height;
+        }
+        edit = true;
+      } else if (activeTool === "text") {
+        element = bounds
+          ? createText(bounds.x, bounds.y)
+          : createText(anchor.x, anchor.y - 22);
+        if (bounds) {
+          element.width = bounds.width;
+          element.height = bounds.height;
+        }
+        edit = true;
+      } else if (activeTool === "frame") {
+        const frame = bounds
+          ? createFrame(bounds.x, bounds.y)
+          : createFrame(anchor.x - 80, anchor.y - 40);
+        if (bounds) {
+          frame.width = bounds.width;
+          frame.height = bounds.height;
+        }
+        let minZ = 0;
+        for (const item of Object.values(current.elements)) {
+          minZ = Math.min(minZ, item.z);
+        }
+        frame.z = minZ - 1;
+        element = frame;
+        // Dragging a frame defines its area; only a plain click opens the title.
+        edit = !dragged;
+      } else {
+        if (bounds) {
+          element = createShape(activeTool, bounds.x, bounds.y);
+          element.width = bounds.width;
+          element.height = bounds.height;
+        } else {
+          const shape = createShape(activeTool, 0, 0);
+          element = {
+            ...shape,
+            x: anchor.x - shape.width / 2,
+            y: anchor.y - shape.height / 2,
+          };
+        }
       }
-      frame.z = minZ - 1;
-      element = frame;
-      edit = true;
-    } else if (
-      activeTool === "rect" ||
-      activeTool === "ellipse" ||
-      activeTool === "diamond"
-    ) {
-      const shape = createShape(activeTool, 0, 0);
-      element = {
-        ...shape,
-        x: world.x - shape.width / 2,
-        y: world.y - shape.height / 2,
-      };
-    }
 
-    if (!element) return;
-    if (element.type !== "frame") element.z = z;
-    state.setTool("select");
-    state.addElement(element, { edit });
-  }, []);
+      if (!element) return;
+      if (element.type !== "frame") element.z = z;
+      state.setTool("select");
+      state.addElement(element, { edit });
+    },
+    [],
+  );
 
   const handleWheel = (event: KonvaEventObject<WheelEvent>) => {
     event.evt.preventDefault();
@@ -236,7 +311,14 @@ export function CanvasStage() {
         }
         return;
       }
-      createAt(world, state.tool);
+      if (isCreateTool(state.tool)) {
+        gestureRef.current = { kind: "create", tool: state.tool, start: world };
+        setPlacement({
+          tool: state.tool,
+          rect: { x: world.x, y: world.y, width: 0, height: 0 },
+        });
+        return;
+      }
       return;
     }
 
@@ -316,6 +398,14 @@ export function CanvasStage() {
     }
     if (!world) return;
 
+    if (gesture.kind === "create") {
+      setPlacement({
+        tool: gesture.tool,
+        rect: normalizeRect(gesture.start, world),
+      });
+      return;
+    }
+
     if (gesture.kind === "move") {
       const dx = world.x - gesture.start.x;
       const dy = world.y - gesture.start.y;
@@ -339,6 +429,11 @@ export function CanvasStage() {
     if (gesture.kind === "move" && gesture.moved) {
       state.endGesture();
     }
+    if (gesture.kind === "create") {
+      const world = worldPoint() ?? gesture.start;
+      createAt(gesture.start, gesture.tool, normalizeRect(gesture.start, world));
+      setPlacement(null);
+    }
     if (gesture.kind === "marquee") {
       const world = worldPoint();
       if (world) {
@@ -349,7 +444,10 @@ export function CanvasStage() {
             const hits = withGroupMembers(
               current,
               Object.values(current.elements)
-                .filter((el) => rectsIntersect(elementRect(el), rect))
+                .filter(
+                  (el) =>
+                    isCanvasVisible(el) && rectsIntersect(elementRect(el), rect),
+                )
                 .map((el) => el.id),
             );
             const base = gesture.additive ? state.selectedElements : [];
@@ -359,7 +457,7 @@ export function CanvasStage() {
       }
     }
     setMarquee(null);
-  }, [worldPoint]);
+  }, [createAt, worldPoint]);
 
   useEffect(() => {
     const onUp = () => handleMouseUp();
@@ -391,12 +489,19 @@ export function CanvasStage() {
 
   const elements = useMemo(() => {
     if (!doc) return [];
-    return Object.values(doc.elements).sort((a, b) => a.z - b.z);
+    return Object.values(doc.elements)
+      .filter(isCanvasVisible)
+      .sort((a, b) => a.z - b.z);
   }, [doc]);
 
   const edgeNodes = useMemo(() => {
     if (!doc) return [];
     return Object.values(doc.edges).map((edge) => {
+      const fromEl = doc.elements[edge.from];
+      const toEl = doc.elements[edge.to];
+      if (!fromEl || !toEl || !isCanvasVisible(fromEl) || !isCanvasVisible(toEl)) {
+        return null;
+      }
       const geometry = edgeGeometry(doc, edge);
       if (!geometry) return null;
       return (
@@ -500,6 +605,19 @@ export function CanvasStage() {
               stroke="#5eead4"
               strokeWidth={1.2 / viewport.zoom}
               dash={[5 / viewport.zoom, 4 / viewport.zoom]}
+            />
+          ) : null}
+          {placement ? (
+            <Rect
+              x={placement.rect.x}
+              y={placement.rect.y}
+              width={placement.rect.width}
+              height={placement.rect.height}
+              fill="rgba(94,234,212,0.10)"
+              stroke="#5eead4"
+              strokeWidth={1.4 / viewport.zoom}
+              dash={[6 / viewport.zoom, 4 / viewport.zoom]}
+              cornerRadius={6}
             />
           ) : null}
         </Layer>

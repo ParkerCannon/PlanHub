@@ -31,6 +31,7 @@ const elementBase = {
   tags: z.array(z.string()).optional(),
   groupId: z.string().optional(),
   note: z.string().optional(),
+  scope: z.literal("topic").optional(),
 };
 
 const shapeElementSchema = z.object({
