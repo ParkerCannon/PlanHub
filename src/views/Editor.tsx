@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Zap } from "lucide-react";
+import { ImageDown } from "lucide-react";
 import { CanvasStage } from "@/canvas/CanvasStage";
+import { exportCanvasPng } from "@/canvas/exportPng";
 import { isCanvasVisible } from "@/core/doc";
+import { errorMessage } from "@/core/errors";
 import type { Tool } from "@/core/types";
 import { flushSave, useEditorStore } from "@/state/editorStore";
 import { Inspector } from "@/ui/Inspector";
@@ -36,6 +38,19 @@ export function Editor({ onExit, onError }: Props) {
   const outlineOpen = useEditorStore((state) => state.outlineOpen);
   const setOutlineOpen = useEditorStore((state) => state.setOutlineOpen);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
+
+  const handleExportPng = async () => {
+    if (exportingPng) return;
+    setExportingPng(true);
+    try {
+      await exportCanvasPng();
+    } catch (error) {
+      onError(errorMessage(error, "Could not export this board as a PNG."));
+    } finally {
+      setExportingPng(false);
+    }
+  };
 
   useEffect(() => {
     if (doc?.preferences.activeView !== "outline") return;
@@ -46,7 +61,7 @@ export function Editor({ onExit, onError }: Props) {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof HTMLElement ? event.target : null;
       if (target) {
         const tag = target.tagName;
         if (
@@ -145,6 +160,13 @@ export function Editor({ onExit, onError }: Props) {
         }
       }
 
+      if (view === "mindmap" && (key === "delete" || key === "backspace")) {
+        if (!state.selectedElements.length) return;
+        event.preventDefault();
+        state.deleteSelection();
+        return;
+      }
+
       if (view === "canvas") {
         if (key === "n") {
           event.preventDefault();
@@ -203,15 +225,13 @@ export function Editor({ onExit, onError }: Props) {
               <Toolbar />
               <button
                 type="button"
-                onClick={() => setCaptureOpen(true)}
-                className="absolute bottom-5 right-5 z-20 flex h-9 items-center gap-2 rounded-full border border-[#2a3342] bg-[#11151d]/95 px-3.5 text-xs text-[#c3ccda] shadow-xl backdrop-blur transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2]"
-                title="Quick capture (N)"
+                onClick={handleExportPng}
+                disabled={exportingPng}
+                className="absolute bottom-5 right-5 z-20 flex h-9 items-center gap-2 rounded-full border border-[#2a3342] bg-[#11151d]/95 px-3.5 text-xs text-[#c3ccda] shadow-xl backdrop-blur transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2] disabled:pointer-events-none disabled:opacity-60"
+                title="Export the whole canvas as a PNG"
               >
-                <Zap size={14} className="text-[#5eead4]" />
-                Quick capture
-                <kbd className="rounded border border-[#2a3342] bg-[#0b0e14] px-1.5 py-0.5 font-mono text-[10px] text-[#8b95a7]">
-                  N
-                </kbd>
+                <ImageDown size={14} className="text-[#5eead4]" />
+                {exportingPng ? "Exporting…" : "Export PNG"}
               </button>
             </>
           ) : (

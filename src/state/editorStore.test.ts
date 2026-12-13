@@ -74,4 +74,16 @@ describe("editor store topics", () => {
     expect(element).toBeDefined();
     expect(element.hierarchy).toBeUndefined();
   });
+
+  it("clears the selection when switching workspace views", () => {
+    freshDoc();
+    useEditorStore.getState().createTopic(null);
+    const topic = Object.values(useEditorStore.getState().doc!.elements)[0];
+    useEditorStore.getState().setSelection([topic.id]);
+
+    useEditorStore.getState().setActiveView("mindmap");
+
+    expect(useEditorStore.getState().selectedElements).toEqual([]);
+    expect(useEditorStore.getState().selectedEdges).toEqual([]);
+  });
 });

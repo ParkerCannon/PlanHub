@@ -6,6 +6,7 @@ import { Layer, Line, Rect, Stage } from "react-konva";
 import { ConnectorNode } from "@/canvas/ConnectorNode";
 import { EdgeTextEditorOverlay } from "@/canvas/EdgeTextEditorOverlay";
 import { ElementNode } from "@/canvas/ElementNode";
+import { registerCanvasStage } from "@/canvas/exportPng";
 import { SelectionTransformer } from "@/canvas/SelectionTransformer";
 import { TextEditorOverlay } from "@/canvas/TextEditorOverlay";
 import {
@@ -122,6 +123,11 @@ export function CanvasStage() {
     observer.observe(element);
     return () => observer.disconnect();
   }, [setStageSize]);
+
+  useEffect(
+    () => registerCanvasStage(() => stageRef.current),
+    [],
+  );
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {

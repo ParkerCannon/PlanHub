@@ -8,6 +8,7 @@ import {
   Frame as FrameIcon,
   Minus,
   Plus,
+  Target,
   Trash2,
   Type,
   X,
@@ -260,6 +261,42 @@ function NotesEditor({ el }: { el: CanvasElement }) {
   );
 }
 
+function TopicTextEditor({ el }: { el: CanvasElement }) {
+  const commitElementText = useEditorStore((state) => state.commitElementText);
+  const value = elementText(el);
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [el.id, value]);
+
+  const commit = () => {
+    const next = draft.trim();
+    if (next !== value) commitElementText(el.id, next);
+  };
+
+  return (
+    <input
+      value={draft}
+      spellCheck={false}
+      placeholder="Topic text…"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+        if (event.key === "Escape") {
+          setDraft(value);
+          event.currentTarget.blur();
+        }
+      }}
+      className="w-full rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5 text-xs text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
+    />
+  );
+}
+
 function StructureSection({ el }: { el: CanvasElement }) {
   const doc = useEditorStore((state) => state.doc);
   const setHierarchy = useEditorStore((state) => state.setHierarchy);
@@ -394,6 +431,9 @@ function EmptyState() {
 
 export function Inspector() {
   const doc = useEditorStore((state) => state.doc);
+  const activeView = useEditorStore(
+    (state) => state.doc?.preferences.activeView ?? "canvas",
+  );
   const selectedElements = useEditorStore((state) => state.selectedElements);
   const selectedEdges = useEditorStore((state) => state.selectedEdges);
   const patchElements = useEditorStore((state) => state.patchElements);
@@ -402,11 +442,14 @@ export function Inspector() {
   const deleteSelection = useEditorStore((state) => state.deleteSelection);
   const bringToFront = useEditorStore((state) => state.bringSelectionToFront);
   const sendToBack = useEditorStore((state) => state.sendSelectionToBack);
+  const setMindmapRoot = useEditorStore((state) => state.setMindmapRoot);
   const createFrameFromSelection = useEditorStore(
     (state) => state.createFrameFromSelection,
   );
 
   if (!doc) return null;
+
+  const isMindmap = activeView === "mindmap";
 
   const elements = selectedElements
     .map((id) => doc.elements[id])
@@ -445,7 +488,7 @@ export function Inspector() {
 
       {single ? (
         <>
-          {single.type === "shape" ? (
+          {!isMindmap && single.type === "shape" ? (
             <Section title="Color">
               <Swatches
                 colors={SHAPE_COLORS}
@@ -461,7 +504,7 @@ export function Inspector() {
             </Section>
           ) : null}
 
-          {single.type === "sticky" ? (
+          {!isMindmap && single.type === "sticky" ? (
             <Section title="Note color">
               <Swatches
                 colors={STICKY_COLORS}
@@ -473,7 +516,7 @@ export function Inspector() {
             </Section>
           ) : null}
 
-          {single.type === "text" ? (
+          {!isMindmap && single.type === "text" ? (
             <Section title="Text color">
               <Swatches
                 colors={TEXT_COLORS}
@@ -483,7 +526,13 @@ export function Inspector() {
             </Section>
           ) : null}
 
-          {single.type !== "frame" ? (
+          {isMindmap ? (
+            single.type !== "sticky" && single.type !== "frame" ? (
+              <Section title="Topic">
+                <TopicTextEditor key={single.id} el={single} />
+              </Section>
+            ) : null
+          ) : single.type !== "frame" ? (
             <Section title="Typography">
               <div className="space-y-2">
                 <FontSize
@@ -525,36 +574,38 @@ export function Inspector() {
             </Section>
           )}
 
-          <Section title="Position & size">
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              {(
-                [
-                  ["X", "x"],
-                  ["Y", "y"],
-                  ["W", "width"],
-                  ["H", "height"],
-                ] as const
-              ).map(([label, key]) => (
-                <label
-                  key={key}
-                  className="flex items-center gap-2 rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5"
-                >
-                  <span className="text-[10px] text-[#6f7b8d]">{label}</span>
-                  <input
-                    type="number"
-                    value={Math.round(single[key])}
-                    onChange={(event) => {
-                      const parsed = Number(event.target.value);
-                      if (Number.isFinite(parsed)) {
-                        patch({ [key]: key === "width" || key === "height" ? Math.max(24, parsed) : parsed });
-                      }
-                    }}
-                    className="w-full bg-transparent text-right text-xs tabular-nums text-[#e6eaf2] outline-none"
-                  />
-                </label>
-              ))}
-            </div>
-          </Section>
+          {!isMindmap ? (
+            <Section title="Position & size">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {(
+                  [
+                    ["X", "x"],
+                    ["Y", "y"],
+                    ["W", "width"],
+                    ["H", "height"],
+                  ] as const
+                ).map(([label, key]) => (
+                  <label
+                    key={key}
+                    className="flex items-center gap-2 rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5"
+                  >
+                    <span className="text-[10px] text-[#6f7b8d]">{label}</span>
+                    <input
+                      type="number"
+                      value={Math.round(single[key])}
+                      onChange={(event) => {
+                        const parsed = Number(event.target.value);
+                        if (Number.isFinite(parsed)) {
+                          patch({ [key]: key === "width" || key === "height" ? Math.max(24, parsed) : parsed });
+                        }
+                      }}
+                      className="w-full bg-transparent text-right text-xs tabular-nums text-[#e6eaf2] outline-none"
+                    />
+                  </label>
+                ))}
+              </div>
+            </Section>
+          ) : null}
 
           <StructureSection el={single} />
 
@@ -608,28 +659,57 @@ export function Inspector() {
       ) : null}
 
       <ActionRow>
-        <ActionButton
-          label="Bring front"
-          icon={ArrowUpToLine}
-          onClick={bringToFront}
-        />
-        <ActionButton
-          label="Send back"
-          icon={ArrowDownToLine}
-          onClick={sendToBack}
-        />
-        <ActionButton label="Duplicate" icon={Copy} onClick={duplicateSelection} />
-        <ActionButton
-          label="Frame"
-          icon={FrameIcon}
-          onClick={createFrameFromSelection}
-        />
-        <ActionButton
-          label="Delete"
-          icon={Trash2}
-          onClick={deleteSelection}
-          danger
-        />
+        {isMindmap ? (
+          <>
+            {single ? (
+              <ActionButton
+                label="Focus branch"
+                icon={Target}
+                onClick={() => setMindmapRoot(single.id)}
+              />
+            ) : null}
+            <ActionButton
+              label="Duplicate"
+              icon={Copy}
+              onClick={duplicateSelection}
+            />
+            <ActionButton
+              label="Delete"
+              icon={Trash2}
+              onClick={deleteSelection}
+              danger
+            />
+          </>
+        ) : (
+          <>
+            <ActionButton
+              label="Bring front"
+              icon={ArrowUpToLine}
+              onClick={bringToFront}
+            />
+            <ActionButton
+              label="Send back"
+              icon={ArrowDownToLine}
+              onClick={sendToBack}
+            />
+            <ActionButton
+              label="Duplicate"
+              icon={Copy}
+              onClick={duplicateSelection}
+            />
+            <ActionButton
+              label="Frame"
+              icon={FrameIcon}
+              onClick={createFrameFromSelection}
+            />
+            <ActionButton
+              label="Delete"
+              icon={Trash2}
+              onClick={deleteSelection}
+              danger
+            />
+          </>
+        )}
       </ActionRow>
     </aside>
   );

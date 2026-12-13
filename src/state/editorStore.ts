@@ -358,6 +358,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
         editingId: null,
         editingEdgeId: null,
         pendingConnector: null,
+        // Selection is per-workspace. Keeping a canvas selection alive while
+        // the mind map is open makes the inspector edit invisible elements.
+        selectedElements: [],
+        selectedEdges: [],
       });
       scheduleSave();
     },

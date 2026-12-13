@@ -18,19 +18,37 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { elementText } from "@/core/doc";
+import { normalizeRect, rectsIntersect } from "@/core/geometry";
 import { buildForest } from "@/core/hierarchy";
 import {
   layoutMindmap,
   type MindmapCard,
   type MindmapLayout,
 } from "@/core/mindmap";
-import type { CanvasElement, TopicShape } from "@/core/types";
+import type { CanvasElement, Rect as WorldRect, TopicShape, Vec } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
 
 interface Size {
   width: number;
   height: number;
 }
+
+type MindmapGesture =
+  | {
+      kind: "pan";
+      startX: number;
+      startY: number;
+      viewX: number;
+      viewY: number;
+    }
+  | {
+      kind: "marquee";
+      start: Vec;
+      startX: number;
+      startY: number;
+      additive: boolean;
+      moved: boolean;
+    };
 
 const MIN_SCALE = 0.15;
 const MAX_SCALE = 2.5;
@@ -134,7 +152,20 @@ function MindmapCardNode({
       role="button"
       tabIndex={0}
       aria-label={card.text || "Untitled topic"}
-      onClick={() => setSelection([card.id])}
+      data-mindmap-card={card.id}
+      onClick={(event) => {
+        if (event.shiftKey) {
+          const state = useEditorStore.getState();
+          const selected = state.selectedElements;
+          state.setSelection(
+            selected.includes(card.id)
+              ? selected.filter((id) => id !== card.id)
+              : [...selected, card.id],
+          );
+          return;
+        }
+        setSelection([card.id]);
+      }}
       onMouseDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => {
         event.stopPropagation();
@@ -248,12 +279,17 @@ export function MindMapView() {
   const toggleOutline = useEditorStore((state) => state.toggleOutline);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ x: number; y: number; viewX: number; viewY: number } | null>(
-    null,
-  );
+  const gestureRef = useRef<MindmapGesture | null>(null);
+  const spaceRef = useRef(false);
+  const viewRef = useRef({ x: 0, y: 0, scale: 1 });
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
   const [topicShape, setTopicShape] = useState<TopicShape>("sticky");
+  const [marquee, setMarquee] = useState<WorldRect | null>(null);
+  const [interaction, setInteraction] = useState<"pan" | "marquee" | null>(null);
+  const [spaceDown, setSpaceDown] = useState(false);
+
+  viewRef.current = view;
 
   const roots = useMemo(() => (doc ? buildForest(doc) : []), [doc]);
   const storedRoot = doc?.preferences.mindmapRootId ?? null;
@@ -328,12 +364,74 @@ export function MindMapView() {
   }, []);
 
   useEffect(() => {
-    const onUp = () => {
-      dragRef.current = null;
+    const down = (event: KeyboardEvent) => {
+      if (event.code !== "Space") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      event.preventDefault();
+      spaceRef.current = true;
+      setSpaceDown(true);
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.code !== "Space") return;
+      spaceRef.current = false;
+      setSpaceDown(false);
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  const pointFromClient = useCallback(
+    (clientX: number, clientY: number): Vec | null => {
+      const element = containerRef.current;
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      const current = viewRef.current;
+      return {
+        x: (clientX - rect.left - current.x) / current.scale,
+        y: (clientY - rect.top - current.y) / current.scale,
+      };
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onUp = (event: MouseEvent) => {
+      const gesture = gestureRef.current;
+      if (!gesture) return;
+      gestureRef.current = null;
+      setInteraction(null);
+      if (gesture.kind !== "marquee") return;
+
+      const state = useEditorStore.getState();
+      const end =
+        pointFromClient(event.clientX, event.clientY) ?? gesture.start;
+      const rect = normalizeRect(gesture.start, end);
+      if (gesture.moved && (rect.width > 2 || rect.height > 2)) {
+        const hits = (layout?.cards ?? [])
+          .filter((card) =>
+            rectsIntersect(
+              { x: card.x, y: card.y, width: card.width, height: card.height },
+              rect,
+            ),
+          )
+          .map((card) => card.id);
+        const base = gesture.additive ? state.selectedElements : [];
+        state.setSelection(Array.from(new Set([...base, ...hits])));
+      } else {
+        state.clearSelection();
+      }
+      setMarquee(null);
     };
     window.addEventListener("mouseup", onUp);
     return () => window.removeEventListener("mouseup", onUp);
-  }, []);
+  }, [layout, pointFromClient]);
 
   const cardMap = useMemo(() => {
     const map = new Map<string, MindmapCard>();
@@ -515,26 +613,65 @@ export function MindMapView() {
       <div
         ref={containerRef}
         onMouseDown={(event) => {
-          if (event.button !== 0) return;
-          dragRef.current = {
-            x: event.clientX,
-            y: event.clientY,
-            viewX: view.x,
-            viewY: view.y,
+          if (event.button !== 0 && event.button !== 1) return;
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("[data-mindmap-card]")) return;
+
+          if (event.button === 1 || spaceRef.current) {
+            event.preventDefault();
+            gestureRef.current = {
+              kind: "pan",
+              startX: event.clientX,
+              startY: event.clientY,
+              viewX: view.x,
+              viewY: view.y,
+            };
+            setInteraction("pan");
+            return;
+          }
+
+          event.preventDefault();
+          const start = pointFromClient(event.clientX, event.clientY);
+          if (!start) return;
+          gestureRef.current = {
+            kind: "marquee",
+            start,
+            startX: event.clientX,
+            startY: event.clientY,
+            additive: event.shiftKey,
+            moved: false,
           };
+          setInteraction("marquee");
         }}
         onMouseMove={(event) => {
-          const drag = dragRef.current;
-          if (!drag) return;
-          setView({
-            ...view,
-            x: drag.viewX + (event.clientX - drag.x),
-            y: drag.viewY + (event.clientY - drag.y),
-          });
+          const gesture = gestureRef.current;
+          if (!gesture) return;
+          if (gesture.kind === "pan") {
+            setView((current) => ({
+              ...current,
+              x: gesture.viewX + (event.clientX - gesture.startX),
+              y: gesture.viewY + (event.clientY - gesture.startY),
+            }));
+            return;
+          }
+
+          const dx = event.clientX - gesture.startX;
+          const dy = event.clientY - gesture.startY;
+          if (!gesture.moved && Math.hypot(dx, dy) < 3) return;
+          gesture.moved = true;
+          const world = pointFromClient(event.clientX, event.clientY);
+          if (world) setMarquee(normalizeRect(gesture.start, world));
         }}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{
-          cursor: dragRef.current ? "grabbing" : "grab",
+          cursor:
+            interaction === "pan"
+              ? "grabbing"
+              : interaction === "marquee"
+                ? "crosshair"
+                : spaceDown
+                  ? "grab"
+                  : "default",
           backgroundImage:
             "radial-gradient(circle, rgba(148,163,184,0.16) 1px, transparent 1px)",
           backgroundSize: `${28 * view.scale}px ${28 * view.scale}px`,
@@ -554,7 +691,7 @@ export function MindMapView() {
             <svg
               width={layout.bounds.width}
               height={layout.bounds.height}
-              style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}
+              style={{ position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" }}
               aria-hidden="true"
             >
               {layout.edges.map((edge) => {
@@ -584,6 +721,18 @@ export function MindMapView() {
                 topicShape={topicShape}
               />
             ))}
+            {marquee ? (
+              <div
+                className="pointer-events-none border border-[#5eead4] bg-[#5eead4]/10"
+                style={{
+                  position: "absolute",
+                  left: marquee.x,
+                  top: marquee.y,
+                  width: marquee.width,
+                  height: marquee.height,
+                }}
+              />
+            ) : null}
           </div>
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
