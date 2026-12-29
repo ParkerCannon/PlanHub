@@ -72,8 +72,9 @@ outline, mind map, board, table, timeline, diagram.
   newer version is published
 - JSON import/export with native file dialogs in the desktop app and a
   download/file-picker fallback in the browser
-- **Export PNG** — render the whole canvas (every canvas element, not just the
-  current viewport) to a `.png` with the floating button in the canvas view
+- **Export PNG** — render the active view to a `.png` with the floating button:
+  the whole canvas (every canvas element, not just the current viewport) or the
+  whole mind map, including every branch and connector
 - Autosave with a visible save status, plus manual save
 - Local persistence through SQLite in the desktop app and an automatic
   `localStorage` fallback in the browser

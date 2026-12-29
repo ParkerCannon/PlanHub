@@ -5,6 +5,7 @@ import { exportCanvasPng } from "@/canvas/exportPng";
 import { isCanvasVisible } from "@/core/doc";
 import { errorMessage } from "@/core/errors";
 import type { Tool } from "@/core/types";
+import { exportMindmapPng } from "@/mindmap/exportPng";
 import { flushSave, useEditorStore } from "@/state/editorStore";
 import { Inspector } from "@/ui/Inspector";
 import { QuickCapture } from "@/ui/QuickCapture";
@@ -44,9 +45,9 @@ export function Editor({ onExit, onError }: Props) {
     if (exportingPng) return;
     setExportingPng(true);
     try {
-      await exportCanvasPng();
+      await (activeView === "canvas" ? exportCanvasPng() : exportMindmapPng());
     } catch (error) {
-      onError(errorMessage(error, "Could not export this board as a PNG."));
+      onError(errorMessage(error, "Could not export this view as a PNG."));
     } finally {
       setExportingPng(false);
     }
@@ -223,20 +224,24 @@ export function Editor({ onExit, onError }: Props) {
             <>
               <CanvasStage />
               <Toolbar />
-              <button
-                type="button"
-                onClick={handleExportPng}
-                disabled={exportingPng}
-                className="absolute bottom-5 right-5 z-20 flex h-9 items-center gap-2 rounded-full border border-[#2a3342] bg-[#11151d]/95 px-3.5 text-xs text-[#c3ccda] shadow-xl backdrop-blur transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2] disabled:pointer-events-none disabled:opacity-60"
-                title="Export the whole canvas as a PNG"
-              >
-                <ImageDown size={14} className="text-[#5eead4]" />
-                {exportingPng ? "Exporting…" : "Export PNG"}
-              </button>
             </>
           ) : (
             <MindMapView />
           )}
+          <button
+            type="button"
+            onClick={handleExportPng}
+            disabled={exportingPng}
+            className="absolute bottom-5 right-5 z-20 flex h-9 items-center gap-2 rounded-full border border-[#2a3342] bg-[#11151d]/95 px-3.5 text-xs text-[#c3ccda] shadow-xl backdrop-blur transition-colors hover:border-[#5eead4]/40 hover:text-[#e6eaf2] disabled:pointer-events-none disabled:opacity-60"
+            title={
+              activeView === "canvas"
+                ? "Export the whole canvas as a PNG"
+                : "Export the whole mind map as a PNG"
+            }
+          >
+            <ImageDown size={14} className="text-[#5eead4]" />
+            {exportingPng ? "Exporting…" : "Export PNG"}
+          </button>
         </div>
         <Inspector />
       </div>

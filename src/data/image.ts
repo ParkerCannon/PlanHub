@@ -9,8 +9,9 @@ function imageStem(title: string): string {
   return stem || "planhub-canvas";
 }
 
-export function pngFileName(title: string): string {
-  return `${imageStem(title)}.png`;
+export function pngFileName(title: string, suffix = ""): string {
+  const tail = suffix ? `-${suffix}` : "";
+  return `${imageStem(title)}${tail}.png`;
 }
 
 function browserDownloadPng(filename: string, dataUrl: string): void {
@@ -38,8 +39,9 @@ function dataUrlBytes(dataUrl: string): Uint8Array {
 export async function savePngDataUrl(
   dataUrl: string,
   title: string,
+  suffix = "",
 ): Promise<string | null> {
-  const filename = pngFileName(title);
+  const filename = pngFileName(title, suffix);
 
   if (isTauri) {
     const [{ save }, { writeFile }] = await Promise.all([
