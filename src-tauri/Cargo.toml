@@ -1,6 +1,6 @@
 [package]
 name = "planhub"
-version = "0.1.0"
+version = "0.2.0"
 description = "A local-first thinking workspace"
 authors = ["Parker Cannon"]
 edition = "2021"
