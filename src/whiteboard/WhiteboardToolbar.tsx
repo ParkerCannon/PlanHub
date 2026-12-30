@@ -38,35 +38,43 @@ export function WhiteboardToolbar({ onFit }: { onFit: () => void }) {
   const style = whiteboardStyle[variant];
   const widths = variant === "highlighter" ? HIGHLIGHTER_WIDTHS : PEN_WIDTHS;
 
+  const toolName = variant === "highlighter" ? "Highlighter" : "Pen";
+
   return (
-    <div className="pointer-events-auto absolute left-4 top-4 z-20 flex w-[52px] flex-col gap-1 rounded-2xl border border-[#232a36] bg-[#11151d]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur">
-      {TOOLS.map((item) => {
-        const Icon = item.icon;
-        const active = tool === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTool(item.id)}
-            title={`${item.label} (${item.shortcut})`}
-            aria-label={item.label}
-            aria-pressed={active}
-            className={[
-              "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
-              active
-                ? "bg-[#5eead4]/15 text-[#5eead4] ring-1 ring-inset ring-[#5eead4]/35"
-                : "text-[#9aa6b8] hover:bg-white/5 hover:text-[#e6eaf2]",
-            ].join(" ")}
-          >
-            <Icon size={18} strokeWidth={1.9} />
-          </button>
-        );
-      })}
+    <div
+      data-whiteboard-toolbar="true"
+      onPointerDown={(event) => event.stopPropagation()}
+      className="pointer-events-auto absolute left-4 top-4 z-20 flex w-[76px] flex-col gap-1 rounded-2xl border border-[#232a36] bg-[#11151d]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur"
+    >
+      <div className="flex flex-col items-center gap-1">
+        {TOOLS.map((item) => {
+          const Icon = item.icon;
+          const active = tool === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTool(item.id)}
+              title={`${item.label} (${item.shortcut})`}
+              aria-label={item.label}
+              aria-pressed={active}
+              className={[
+                "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+                active
+                  ? "bg-[#5eead4]/15 text-[#5eead4] ring-1 ring-inset ring-[#5eead4]/35"
+                  : "text-[#9aa6b8] hover:bg-white/5 hover:text-[#e6eaf2]",
+              ].join(" ")}
+            >
+              <Icon size={18} strokeWidth={1.9} />
+            </button>
+          );
+        })}
+      </div>
 
       <div className="mx-1.5 my-0.5 h-px bg-[#232a36]" />
 
       <div
-        className="flex flex-wrap justify-center gap-1.5 px-0.5"
+        className="grid grid-cols-2 justify-items-center gap-1.5"
         role="group"
         aria-label="Ink color"
       >
@@ -76,12 +84,12 @@ export function WhiteboardToolbar({ onFit }: { onFit: () => void }) {
             <button
               key={swatch.id}
               type="button"
-              title={swatch.name}
+              title={`${toolName} color: ${swatch.name}`}
               aria-label={`${variant} color ${swatch.name}`}
               aria-pressed={active}
               onClick={() => setWhiteboardStyle(variant, { color: swatch.fill })}
               className={[
-                "h-6 w-6 rounded-full border transition-transform hover:scale-110",
+                "h-7 w-7 rounded-full border transition-transform hover:scale-110",
                 active
                   ? "ring-2 ring-[#5eead4] ring-offset-1 ring-offset-[#11151d]"
                   : "border-white/15",
@@ -95,7 +103,7 @@ export function WhiteboardToolbar({ onFit }: { onFit: () => void }) {
       <div className="mx-1.5 my-0.5 h-px bg-[#232a36]" />
 
       <div
-        className="flex flex-wrap justify-center gap-1"
+        className="grid grid-cols-2 justify-items-center gap-1.5"
         role="group"
         aria-label="Stroke thickness"
       >
@@ -105,14 +113,14 @@ export function WhiteboardToolbar({ onFit }: { onFit: () => void }) {
             <button
               key={width}
               type="button"
-              title={`${width} px`}
+              title={`${toolName} thickness: ${width} px`}
               aria-label={`${width} px thickness`}
               aria-pressed={active}
               onClick={() =>
                 setWhiteboardStyle(variant, { strokeWidth: width })
               }
               className={[
-                "flex h-7 w-[18px] items-center justify-center rounded-lg transition-colors",
+                "flex h-7 w-7 items-center justify-center rounded-lg transition-colors",
                 active
                   ? "bg-[#5eead4]/15 text-[#5eead4] ring-1 ring-inset ring-[#5eead4]/35"
                   : "text-[#9aa6b8] hover:bg-white/5 hover:text-[#e6eaf2]",
@@ -134,7 +142,7 @@ export function WhiteboardToolbar({ onFit }: { onFit: () => void }) {
         onClick={onFit}
         title="Fit to marks"
         aria-label="Fit to marks"
-        className="flex h-9 w-10 items-center justify-center rounded-xl text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
+        className="flex h-9 w-10 self-center items-center justify-center rounded-xl text-[#9aa6b8] transition-colors hover:bg-white/5 hover:text-[#e6eaf2]"
       >
         <Maximize2 size={16} />
       </button>

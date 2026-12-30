@@ -219,6 +219,10 @@ export function WhiteboardView() {
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 1) return;
+    const target = event.target as HTMLElement | null;
+    // Toolbar controls are React children of this surface; clicking them must
+    // never begin a draw, erase or marquee gesture on the board.
+    if (target?.closest("[data-whiteboard-toolbar='true']")) return;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -302,7 +306,10 @@ export function WhiteboardView() {
     const world = clientToWorld(event.clientX, event.clientY);
 
     if (!gesture) {
-      setCursorWorld(state.tool === "eraser" ? world : null);
+      const overToolbar = (event.target as HTMLElement | null)?.closest(
+        "[data-whiteboard-toolbar='true']",
+      );
+      setCursorWorld(!overToolbar && state.tool === "eraser" ? world : null);
       return;
     }
 
