@@ -18,7 +18,9 @@ export function TextEditorOverlay({ el, viewport }: Props) {
   const isText = el.type === "text";
   const centered = isSticky || isShape;
   const autoHeight = isText || centered;
-  const [value, setValue] = useState(isFrame ? el.title : el.text);
+  const [value, setValue] = useState(
+    isFrame ? el.title : "text" in el ? el.text : "",
+  );
   const ref = useRef<HTMLTextAreaElement>(null);
   const settled = useRef(false);
   const zoom = viewport.zoom;
@@ -27,7 +29,9 @@ export function TextEditorOverlay({ el, viewport }: Props) {
     ? el.titleColor
     : el.type === "text"
       ? el.color
-      : el.textColor;
+      : "textColor" in el
+        ? el.textColor
+        : "#e6eaf2";
 
   const resize = () => {
     const node = ref.current;
@@ -131,7 +135,7 @@ export function TextEditorOverlay({ el, viewport }: Props) {
             ? `0 ${padding * zoom}px`
             : padding * zoom,
         fontFamily: FONT_FAMILY,
-        fontSize: (isFrame ? 13 : el.fontSize) * zoom,
+        fontSize: (isFrame ? 13 : "fontSize" in el ? el.fontSize : 15) * zoom,
         lineHeight: 1.3,
         fontWeight: isFrame || (el.type === "text" && el.bold) ? 700 : 400,
         color,

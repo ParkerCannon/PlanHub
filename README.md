@@ -8,8 +8,9 @@ ideas, planning projects and turning messy thoughts into structure. It runs
 entirely on your machine — no accounts, no sync, no cloud required.
 
 > Status: **Phase 2 — Thinking & brainstorming.** The unified canvas core is
-> working, and the same objects are now editable as an outline and a mind map.
-> The roadmap below describes what comes next.
+> working, the same objects are editable as an outline and a mind map, and an
+> infinite whiteboard is available for freehand annotations. The roadmap below
+> describes what comes next.
 
 ---
 
@@ -64,6 +65,14 @@ outline, mind map, board, table, timeline, diagram.
   For sticky notes, the notes field edits the text shown on the sticky directly.
 - One object model: a topic is the same element on the canvas, in the outline
   and in the mind map. Canvas-only elements can join the tree at any time.
+- **Whiteboard view** (`4`) — a blank, infinite drawing board dedicated to
+  annotations. Draw smooth pen and translucent highlighter strokes with color
+  and thickness presets; erase whole strokes with one swipe; box-select and
+  move marks; edit ink color, thickness and opacity in the inspector. Whiteboard
+  marks are strictly separate: they never appear on the canvas, in the outline
+  or in the mind map. The whiteboard has its own saved pan/zoom camera, and
+  `Space`-drag, middle-mouse drag or `H` pans while scroll pans and
+  `Ctrl/Cmd + scroll` zooms around the cursor.
 
 **App**
 
@@ -73,8 +82,8 @@ outline, mind map, board, table, timeline, diagram.
 - JSON import/export with native file dialogs in the desktop app and a
   download/file-picker fallback in the browser
 - **Export PNG** — render the active view to a `.png` with the floating button:
-  the whole canvas (every canvas element, not just the current viewport) or the
-  whole mind map, including every branch and connector
+  the whole canvas, the whole mind map (every branch and connector), or all
+  whiteboard marks — not just what is currently on screen
 - Autosave with a visible save status, plus manual save
 - Local persistence through SQLite in the desktop app and an automatic
   `localStorage` fallback in the browser
@@ -147,8 +156,8 @@ Press **Check for updates** in the board library. PlanHub compares the running
 version with the latest GitHub release and, when a newer version exists, offers
 a button that opens the release download page. The check is read-only — nothing
 is downloaded or installed automatically, and PlanHub still works fully
-offline. Until the first release is published the check reports that no
-releases are available yet.
+offline. When no release exists yet it says so and offers a link to the
+releases page.
 
 ## Keyboard shortcuts
 
@@ -159,6 +168,7 @@ releases are available yet.
 | Canvas view         | `1`             |
 | Toggle outline panel| `2`             |
 | Mind map view       | `3`             |
+| Whiteboard view     | `4`             |
 | Quick capture       | `N`             |
 | Frame selection     | `Ctrl/Cmd + G`  |
 | Group selection     | `Ctrl/Cmd + Shift + G` |
@@ -200,6 +210,26 @@ selector.
 Zoom with `Ctrl/Cmd + scroll` (or trackpad pinch) and pan with scroll,
 `Space`-drag or the middle mouse button.
 
+### Whiteboard tools
+
+| Action              | Shortcut              |
+| ------------------- | --------------------- |
+| Pen                 | `P` (or `B`)          |
+| Highlighter         | `M`                   |
+| Whole-stroke eraser | `E`                   |
+| Select / lasso      | `V`                   |
+| Pan                 | `H` (or hold `Space`) |
+| Fit to marks        | Toolbar fit button    |
+| Delete selected     | `Delete` / `Backspace`|
+| Nudge selected      | Arrow keys            |
+| Undo / Redo         | `Ctrl/Cmd + Z` / `Ctrl/Cmd + Y` |
+
+Choose ink color and thickness in the left whiteboard dock; selected strokes
+can also have their color, thickness and opacity changed in the inspector. Each
+stroke or eraser swipe is one undo step. Pan with scroll, `Space`-drag,
+middle-mouse drag or the Pan tool; zoom with `Ctrl/Cmd + scroll` or the top bar
+zoom controls (the whiteboard camera is saved separately from the canvas).
+
 ## Data & privacy
 
 - Boards are **stored only on your device**.
@@ -227,9 +257,11 @@ src/
   canvas/     Konva rendering, selection, frames, text overlay
   core/       Domain model, schema+migration, hierarchy, mind-map layout
   data/       Storage adapters (SQLite / localStorage), repository, transfer
+  mindmap/    Whole-mind-map PNG export
   state/      Zustand editor store, history, autosave
   ui/         Toolbar, top bar, inspector, quick capture
   views/      Library, Editor, Outline and Mind map views
+  whiteboard/ Infinite annotation stage, toolbar, stroke geometry, PNG export
 scripts/      Launcher that installs dependencies and starts the app
 src-tauri/    Rust shell, SQLite migrations, Tauri config and icons
 Start PlanHub.cmd / .sh   One-click launchers for Windows and macOS/Linux

@@ -9,10 +9,16 @@ import {
 import { create } from "zustand";
 import { errorMessage } from "@/core/errors";
 import {
+  activeViewport,
   createFrame,
   createShape,
   createSticky,
   createText,
+  DEFAULT_PREFERENCES,
+  MAX_CANVAS_ZOOM,
+  MAX_WHITEBOARD_ZOOM,
+  MIN_CANVAS_ZOOM,
+  MIN_WHITEBOARD_ZOOM,
   nextZ,
 } from "@/core/doc";
 import { clamp } from "@/core/geometry";
@@ -34,6 +40,14 @@ import type {
   Viewport,
   WorkspaceView,
 } from "@/core/types";
+import {
+  DEFAULT_HIGHLIGHTER_COLOR,
+  DEFAULT_HIGHLIGHTER_WIDTH,
+  DEFAULT_PEN_COLOR,
+  DEFAULT_PEN_WIDTH,
+  HIGHLIGHTER_OPACITY,
+  type StrokeVariant,
+} from "@/whiteboard/strokes";
 import { saveDocument } from "@/data/repository";
 import { commitActiveTextEdit } from "@/state/textEditing";
 
@@ -52,9 +66,16 @@ let gestureBase: Doc | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const HISTORY_LIMIT = 200;
 
+export interface StrokeStyle {
+  color: string;
+  strokeWidth: number;
+  opacity: number;
+}
+
 export interface EditorState {
   doc: Doc | null;
   tool: Tool;
+  whiteboardStyle: Record<StrokeVariant, StrokeStyle>;
   selectedElements: string[];
   selectedEdges: string[];
   editingId: string | null;
@@ -71,6 +92,10 @@ export interface EditorState {
   openDoc: (doc: Doc) => void;
   closeDoc: () => void;
   setTool: (tool: Tool) => void;
+  setWhiteboardStyle: (
+    variant: StrokeVariant,
+    patch: Partial<StrokeStyle>,
+  ) => void;
   setSelection: (elements: string[], edges?: string[]) => void;
   clearSelection: () => void;
   setEditingId: (id: string | null) => void;
@@ -120,6 +145,7 @@ export interface EditorState {
   ungroupSelection: () => void;
   beginGesture: () => void;
   updateElementLive: (id: string, patch: Record<string, unknown>) => void;
+  removeElementsLive: (ids: string[]) => void;
   moveElementsLive: (origins: Record<string, Vec>, dx: number, dy: number) => void;
   endGesture: () => void;
   undo: () => void;
@@ -201,6 +227,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
   return {
     doc: null,
     tool: "select",
+    whiteboardStyle: {
+      pen: {
+        color: DEFAULT_PEN_COLOR,
+        strokeWidth: DEFAULT_PEN_WIDTH,
+        opacity: 1,
+      },
+      highlighter: {
+        color: DEFAULT_HIGHLIGHTER_COLOR,
+        strokeWidth: DEFAULT_HIGHLIGHTER_WIDTH,
+        opacity: HIGHLIGHTER_OPACITY,
+      },
+    },
     selectedElements: [],
     selectedEdges: [],
     editingId: null,
@@ -223,10 +261,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         doc: {
           ...doc,
-          preferences: doc.preferences ?? {
-            activeView: "canvas",
-            mindmapRootId: null,
-          },
+          preferences: doc.preferences ?? { ...DEFAULT_PREFERENCES },
         },
         tool: "select",
         selectedElements: [],
@@ -271,6 +306,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
       });
     },
 
+    setWhiteboardStyle: (variant, patch) => {
+      const current = get().whiteboardStyle[variant];
+      set({
+        whiteboardStyle: {
+          ...get().whiteboardStyle,
+          [variant]: { ...current, ...patch },
+        },
+      });
+    },
+
     setSelection: (elements, edges = []) => {
       commitActiveTextEdit();
       set({
@@ -312,18 +357,34 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setViewport: (viewport) => {
       const doc = get().doc;
       if (!doc) return;
-      set({ doc: { ...doc, viewport }, dirty: true });
+      if (doc.preferences.activeView === "whiteboard") {
+        set({
+          doc: {
+            ...doc,
+            preferences: { ...doc.preferences, whiteboardViewport: viewport },
+          },
+          dirty: true,
+        });
+      } else {
+        set({ doc: { ...doc, viewport }, dirty: true });
+      }
       scheduleSave();
     },
 
     zoomBy: (factor) => {
       const { doc, stageSize } = get();
       if (!doc) return;
-      const nextZoom = clamp(doc.viewport.zoom * factor, 0.1, 4);
+      const viewport = activeViewport(doc);
+      const isWhiteboard = doc.preferences.activeView === "whiteboard";
+      const nextZoom = clamp(
+        viewport.zoom * factor,
+        isWhiteboard ? MIN_WHITEBOARD_ZOOM : MIN_CANVAS_ZOOM,
+        isWhiteboard ? MAX_WHITEBOARD_ZOOM : MAX_CANVAS_ZOOM,
+      );
       const cx = stageSize.width / 2;
       const cy = stageSize.height / 2;
-      const wx = (cx - doc.viewport.x) / doc.viewport.zoom;
-      const wy = (cy - doc.viewport.y) / doc.viewport.zoom;
+      const wx = (cx - viewport.x) / viewport.zoom;
+      const wy = (cy - viewport.y) / viewport.zoom;
       get().setViewport({
         x: cx - wx * nextZoom,
         y: cy - wy * nextZoom,
@@ -334,10 +395,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     resetZoom: () => {
       const { doc, stageSize } = get();
       if (!doc) return;
+      const viewport = activeViewport(doc);
       const cx = stageSize.width / 2;
       const cy = stageSize.height / 2;
-      const wx = (cx - doc.viewport.x) / doc.viewport.zoom;
-      const wy = (cy - doc.viewport.y) / doc.viewport.zoom;
+      const wx = (cx - viewport.x) / viewport.zoom;
+      const wy = (cy - viewport.y) / viewport.zoom;
       get().setViewport({ x: cx - wx, y: cy - wy, zoom: 1 });
     },
 
@@ -355,11 +417,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         doc: { ...doc, preferences: { ...doc.preferences, activeView: view } },
         dirty: true,
+        tool: view === "whiteboard" ? "pen" : "select",
         editingId: null,
         editingEdgeId: null,
         pendingConnector: null,
         // Selection is per-workspace. Keeping a canvas selection alive while
-        // the mind map is open makes the inspector edit invisible elements.
+        // the mind map or whiteboard is open makes the inspector edit invisible elements.
         selectedElements: [],
         selectedEdges: [],
       });
@@ -432,6 +495,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           el.title = text || "Frame";
           return;
         }
+        if (el.type === "stroke") return;
         el.text = text;
         if (height !== undefined && el.type === "text") {
           el.height = Math.max(24, height);
@@ -578,7 +642,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const doc = get().doc;
       if (!doc) return;
       const element = doc.elements[id];
-      if (!element || element.type === "frame") return;
+      if (!element || element.type === "frame" || element.scope === "whiteboard") return;
       if (parentId !== null) {
         const parent = doc.elements[parentId];
         if (!parent || parent.type === "frame") return;
@@ -678,7 +742,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setTextDraft: (id, text) => {
       live((draft) => {
         const el = draft.elements[id];
-        if (!el || el.type === "frame") return;
+        if (!el || el.type === "frame" || el.type === "stroke") return;
         el.text = text;
       });
       scheduleSave();
@@ -759,7 +823,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       } else {
         let maxBottom = Number.NEGATIVE_INFINITY;
         for (const el of Object.values(doc.elements)) {
-          if (el.type === "frame") continue;
+          if (el.scope !== undefined) continue;
           maxBottom = Math.max(maxBottom, el.y + el.height);
         }
         if (Number.isFinite(maxBottom)) y = maxBottom + 100;
@@ -902,6 +966,19 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const el = draft.elements[id];
         if (el) Object.assign(el, patch);
       });
+    },
+
+    removeElementsLive: (ids) => {
+      const remove = new Set(ids);
+      if (!remove.size) return;
+      live((draft) => {
+        for (const id of remove) delete draft.elements[id];
+      });
+      const selected = get().selectedElements;
+      const remaining = selected.filter((id) => !remove.has(id));
+      if (remaining.length !== selected.length) {
+        set({ selectedElements: remaining });
+      }
     },
 
     moveElementsLive: (origins, dx, dy) => {

@@ -17,24 +17,45 @@ describe("document schema", () => {
   it("creates documents at the current schema version", () => {
     const doc = createDocument();
     expect(doc.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(doc.schemaVersion).toBe(2);
-    expect(doc.preferences).toEqual({ activeView: "canvas", mindmapRootId: null });
+    expect(doc.schemaVersion).toBe(3);
+    expect(doc.preferences).toEqual({
+      activeView: "canvas",
+      mindmapRootId: null,
+      whiteboardViewport: { x: 0, y: 0, zoom: 1 },
+    });
   });
 
-  it("migrates a v1 canvas document to v2", () => {
+  it("migrates a v1 canvas document to v3", () => {
     const legacy = legacyDoc();
     expect(readSchemaVersion(legacy)).toBe(1);
 
     const migrated = migrateDoc(legacy) as Record<string, unknown>;
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(3);
     expect(migrated.preferences).toEqual({
       activeView: "canvas",
       mindmapRootId: null,
+      whiteboardViewport: { x: 0, y: 0, zoom: 1 },
     });
 
     const doc = parseDoc(legacy);
-    expect(doc.schemaVersion).toBe(2);
+    expect(doc.schemaVersion).toBe(3);
     expect(doc.preferences.activeView).toBe("canvas");
+  });
+
+  it("migrates a v2 document and adds a whiteboard viewport", () => {
+    const v2 = {
+      ...createDocument(),
+      schemaVersion: 2,
+      preferences: { activeView: "mindmap", mindmapRootId: "topic_1" },
+    };
+
+    const doc = parseDoc(v2);
+    expect(doc.schemaVersion).toBe(3);
+    expect(doc.preferences).toEqual({
+      activeView: "mindmap",
+      mindmapRootId: "topic_1",
+      whiteboardViewport: { x: 0, y: 0, zoom: 1 },
+    });
   });
 
   it("keeps legacy elements while migrating", () => {
@@ -77,6 +98,43 @@ describe("document schema", () => {
     topic.scope = "topic";
     const doc = parseDoc(createDocumentWith({ topic }));
     expect(doc.elements.topic.scope).toBe("topic");
+  });
+
+  it("round-trips whiteboard strokes and the whiteboard view", () => {
+    const stroke = {
+      id: "stroke_1",
+      type: "stroke",
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+      rotation: 0,
+      z: 3,
+      scope: "whiteboard",
+      variant: "highlighter",
+      points: [0, 0, 50, 25, 100, 50],
+      color: "#fbbf24",
+      strokeWidth: 22,
+      opacity: 0.34,
+    };
+    const raw = {
+      ...createDocument(),
+      preferences: {
+        activeView: "whiteboard",
+        mindmapRootId: null,
+        whiteboardViewport: { x: -400, y: 250, zoom: 0.5 },
+      },
+      elements: { [stroke.id]: stroke },
+    };
+
+    const doc = parseDoc(raw);
+    expect(doc.preferences.activeView).toBe("whiteboard");
+    expect(doc.preferences.whiteboardViewport).toEqual({
+      x: -400,
+      y: 250,
+      zoom: 0.5,
+    });
+    expect(doc.elements.stroke_1).toEqual(stroke);
   });
 
   it("parses frames, tags and notes", () => {

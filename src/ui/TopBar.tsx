@@ -7,6 +7,7 @@ import {
   Frame,
   ListTree,
   Minus,
+  PenTool,
   Plus,
   Redo2,
   Undo2,
@@ -31,6 +32,7 @@ const VIEWS: Array<{ id: WorkspaceView; label: string; icon: LucideIcon }> = [
   { id: "canvas", label: "Canvas", icon: Frame },
   { id: "outline", label: "Outline", icon: ListTree },
   { id: "mindmap", label: "Mind map", icon: Workflow },
+  { id: "whiteboard", label: "Whiteboard", icon: PenTool },
 ];
 
 function useTitleEditor() {
@@ -70,7 +72,11 @@ export function TopBar({ onExit, onError }: Props) {
   const activeView = useEditorStore(
     (state) => state.doc?.preferences.activeView ?? "canvas",
   );
-  const zoom = useEditorStore((state) => state.doc?.viewport.zoom ?? 1);
+  const zoom = useEditorStore((state) =>
+    state.doc?.preferences.activeView === "whiteboard"
+      ? (state.doc.preferences.whiteboardViewport?.zoom ?? 1)
+      : (state.doc?.viewport.zoom ?? 1),
+  );
   const canUndo = useEditorStore((state) => state.canUndo);
   const canRedo = useEditorStore((state) => state.canRedo);
   const dirty = useEditorStore((state) => state.dirty);

@@ -188,6 +188,8 @@ function ElementNodeInner({
       return <TextNode el={el} hideText={hideText} />;
     case "frame":
       return <FrameNode el={el} hideText={hideText} />;
+    case "stroke":
+      return null;
   }
 }
 

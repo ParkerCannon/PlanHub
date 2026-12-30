@@ -7,6 +7,8 @@ import { errorMessage } from "@/core/errors";
 import type { Tool } from "@/core/types";
 import { exportMindmapPng } from "@/mindmap/exportPng";
 import { flushSave, useEditorStore } from "@/state/editorStore";
+import { WhiteboardView } from "@/whiteboard/WhiteboardView";
+import { exportWhiteboardPng } from "@/whiteboard/exportPng";
 import { Inspector } from "@/ui/Inspector";
 import { QuickCapture } from "@/ui/QuickCapture";
 import { Toolbar } from "@/ui/Toolbar";
@@ -24,6 +26,15 @@ const TOOL_KEYS: Record<string, Tool> = {
   s: "sticky",
   t: "text",
   c: "connector",
+};
+
+const WHITEBOARD_TOOL_KEYS: Record<string, Tool> = {
+  v: "select",
+  h: "hand",
+  p: "pen",
+  b: "pen",
+  m: "highlighter",
+  e: "eraser",
 };
 
 interface Props {
@@ -45,7 +56,11 @@ export function Editor({ onExit, onError }: Props) {
     if (exportingPng) return;
     setExportingPng(true);
     try {
-      await (activeView === "canvas" ? exportCanvasPng() : exportMindmapPng());
+      await (activeView === "canvas"
+        ? exportCanvasPng()
+        : activeView === "whiteboard"
+          ? exportWhiteboardPng()
+          : exportMindmapPng());
     } catch (error) {
       onError(errorMessage(error, "Could not export this view as a PNG."));
     } finally {
@@ -112,18 +127,22 @@ export function Editor({ onExit, onError }: Props) {
           state.duplicateSelection();
           return;
         }
-        if (view === "canvas" && key === "a") {
+        if ((view === "canvas" || view === "whiteboard") && key === "a") {
           event.preventDefault();
           state.setSelection(
             Object.values(state.doc.elements)
-              .filter(isCanvasVisible)
+              .filter(
+                view === "canvas"
+                  ? isCanvasVisible
+                  : (element) => element.scope === "whiteboard",
+              )
               .map((element) => element.id),
           );
         }
         return;
       }
 
-      if (key === "1" || key === "2" || key === "3") {
+      if (key === "1" || key === "2" || key === "3" || key === "4") {
         event.preventDefault();
         if (key === "1") {
           state.setActiveView("canvas");
@@ -134,8 +153,10 @@ export function Editor({ onExit, onError }: Props) {
           } else {
             state.toggleOutline();
           }
-        } else {
+        } else if (key === "3") {
           state.setActiveView("mindmap");
+        } else {
+          state.setActiveView("whiteboard");
         }
         return;
       }
@@ -161,10 +182,36 @@ export function Editor({ onExit, onError }: Props) {
         }
       }
 
-      if (view === "mindmap" && (key === "delete" || key === "backspace")) {
+      if (
+        (view === "mindmap" || view === "whiteboard") &&
+        (key === "delete" || key === "backspace")
+      ) {
         if (!state.selectedElements.length) return;
         event.preventDefault();
         state.deleteSelection();
+        return;
+      }
+
+      if (view === "whiteboard") {
+        if (
+          key === "arrowup" ||
+          key === "arrowdown" ||
+          key === "arrowleft" ||
+          key === "arrowright"
+        ) {
+          if (!state.selectedElements.length) return;
+          event.preventDefault();
+          const step = event.shiftKey ? 10 : 1;
+          const dx = key === "arrowleft" ? -step : key === "arrowright" ? step : 0;
+          const dy = key === "arrowup" ? -step : key === "arrowdown" ? step : 0;
+          state.nudgeSelection(dx, dy);
+          return;
+        }
+        const tool = WHITEBOARD_TOOL_KEYS[key];
+        if (tool) {
+          event.preventDefault();
+          state.setTool(tool);
+        }
         return;
       }
 
@@ -225,6 +272,8 @@ export function Editor({ onExit, onError }: Props) {
               <CanvasStage />
               <Toolbar />
             </>
+          ) : activeView === "whiteboard" ? (
+            <WhiteboardView />
           ) : (
             <MindMapView />
           )}
@@ -236,7 +285,9 @@ export function Editor({ onExit, onError }: Props) {
             title={
               activeView === "canvas"
                 ? "Export the whole canvas as a PNG"
-                : "Export the whole mind map as a PNG"
+                : activeView === "whiteboard"
+                  ? "Export the whole whiteboard as a PNG"
+                  : "Export the whole mind map as a PNG"
             }
           >
             <ImageDown size={14} className="text-[#5eead4]" />

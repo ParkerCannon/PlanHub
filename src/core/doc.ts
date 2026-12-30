@@ -14,17 +14,30 @@ import type {
   ShapeKind,
   StickyElement,
   TextElement,
+  Viewport,
   WorkspaceView,
 } from "@/core/types";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const DEFAULT_VIEWPORT = { x: 0, y: 0, zoom: 1 };
+export const MIN_CANVAS_ZOOM = 0.1;
+export const MAX_CANVAS_ZOOM = 4;
+export const MIN_WHITEBOARD_ZOOM = 0.05;
+export const MAX_WHITEBOARD_ZOOM = 8;
 
 export const DEFAULT_PREFERENCES: DocPreferences = {
   activeView: "canvas",
   mindmapRootId: null,
+  whiteboardViewport: { ...DEFAULT_VIEWPORT },
 };
+
+/** The camera used by the currently active spatial view. */
+export function activeViewport(doc: Doc): Viewport {
+  return doc.preferences.activeView === "whiteboard"
+    ? (doc.preferences.whiteboardViewport ?? DEFAULT_VIEWPORT)
+    : doc.viewport;
+}
 
 export function createDocument(title = "Untitled board"): Doc {
   const now = Date.now();
@@ -128,12 +141,19 @@ export function createFrame(x: number, y: number): FrameElement {
 }
 
 export function elementText(el: CanvasElement): string {
-  return el.type === "frame" ? el.title : el.text;
+  if (el.type === "frame") return el.title;
+  if (el.type === "stroke") return "";
+  return el.text;
 }
 
 /** True when the element should be drawn on the canvas projection. */
 export function isCanvasVisible(el: CanvasElement): boolean {
-  return el.scope !== "topic";
+  return el.scope === undefined;
+}
+
+/** True when the element is an annotation on the infinite whiteboard. */
+export function isWhiteboardElement(el: CanvasElement): boolean {
+  return el.scope === "whiteboard";
 }
 
 /** Every element that belongs to the canvas, in no particular order. */
@@ -141,12 +161,20 @@ export function canvasElements(doc: Doc): CanvasElement[] {
   return Object.values(doc.elements).filter(isCanvasVisible);
 }
 
+/** Every whiteboard annotation, ordered back to front. */
+export function whiteboardElements(doc: Doc): CanvasElement[] {
+  return Object.values(doc.elements)
+    .filter(isWhiteboardElement)
+    .sort((a, b) => a.z - b.z);
+}
+
 export function isEditableText(el: CanvasElement): boolean {
-  return el.type !== "frame";
+  return el.type !== "frame" && el.type !== "stroke";
 }
 
 export function defaultTitleForView(view: WorkspaceView): string {
   if (view === "outline") return "Outline";
   if (view === "mindmap") return "Mind map";
+  if (view === "whiteboard") return "Whiteboard";
   return "Canvas";
 }

@@ -21,7 +21,7 @@ export type ShapeKind = "rect" | "ellipse" | "diamond";
 export type TopicShape = ShapeKind | "sticky" | "text";
 
 /** The projection currently shown in the editor. */
-export type WorkspaceView = "canvas" | "outline" | "mindmap";
+export type WorkspaceView = "canvas" | "outline" | "mindmap" | "whiteboard";
 
 /**
  * Optional position of an element inside the document tree.
@@ -52,10 +52,11 @@ export interface BaseElement {
   note?: string;
   /**
    * Where the element lives. `"topic"` elements were created in the outline or
-   * mind map and are intentionally hidden from the canvas. Absent means the
+   * mind map and `"whiteboard"` elements are annotations drawn on the infinite
+   * whiteboard; both are intentionally hidden from the canvas. Absent means the
    * element belongs to the canvas (and may also join the outline tree).
    */
-  scope?: "topic";
+  scope?: "topic" | "whiteboard";
 }
 
 export interface ShapeElement extends BaseElement {
@@ -105,11 +106,25 @@ export interface FrameElement extends BaseElement {
   titleColor: string;
 }
 
+/** A freehand pen or highlighter stroke on the whiteboard. */
+export interface StrokeElement extends BaseElement {
+  type: "stroke";
+  width: number;
+  height: number;
+  /** Flat `[x0, y0, x1, y1, ...]` coordinates relative to `(x, y)`. */
+  points: number[];
+  color: string;
+  strokeWidth: number;
+  opacity: number;
+  variant: "pen" | "highlighter";
+}
+
 export type CanvasElement =
   | ShapeElement
   | StickyElement
   | TextElement
-  | FrameElement;
+  | FrameElement
+  | StrokeElement;
 
 export interface Edge {
   id: EdgeId;
@@ -151,6 +166,8 @@ export interface DocPreferences {
   activeView: WorkspaceView;
   /** Root used by the mind-map projection; null means the first root. */
   mindmapRootId: ElementId | null;
+  /** Independent camera for the infinite whiteboard. */
+  whiteboardViewport: Viewport;
 }
 
 export interface Doc {
@@ -182,4 +199,7 @@ export type Tool =
   | "frame"
   | "sticky"
   | "text"
-  | "connector";
+  | "connector"
+  | "pen"
+  | "highlighter"
+  | "eraser";

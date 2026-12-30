@@ -31,7 +31,7 @@ const elementBase = {
   tags: z.array(z.string()).optional(),
   groupId: z.string().optional(),
   note: z.string().optional(),
-  scope: z.literal("topic").optional(),
+  scope: z.enum(["topic", "whiteboard"]).optional(),
 };
 
 const shapeElementSchema = z.object({
@@ -81,11 +81,24 @@ const frameElementSchema = z.object({
   titleColor: z.string(),
 });
 
+const strokeElementSchema = z.object({
+  ...elementBase,
+  type: z.literal("stroke"),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
+  points: z.array(z.number().finite()),
+  color: z.string(),
+  strokeWidth: z.number().positive(),
+  opacity: z.number().min(0).max(1).default(1),
+  variant: z.enum(["pen", "highlighter"]),
+});
+
 const canvasElementSchema = z.discriminatedUnion("type", [
   shapeElementSchema,
   stickyElementSchema,
   textElementSchema,
   frameElementSchema,
+  strokeElementSchema,
 ]);
 
 const edgeSchema = z.object({
@@ -117,8 +130,11 @@ const dataRecordSchema = z.object({
 });
 
 const preferencesSchema = z.object({
-  activeView: z.enum(["canvas", "outline", "mindmap"]).default("canvas"),
+  activeView: z
+    .enum(["canvas", "outline", "mindmap", "whiteboard"])
+    .default("canvas"),
   mindmapRootId: z.string().nullable().default(null),
+  whiteboardViewport: viewportSchema.default({ x: 0, y: 0, zoom: 1 }),
 });
 
 export const docSchema = z.object({
@@ -130,7 +146,11 @@ export const docSchema = z.object({
   collections: z.record(z.string(), collectionSchema).default({}),
   records: z.record(z.string(), dataRecordSchema).default({}),
   viewport: viewportSchema.default({ x: 0, y: 0, zoom: 1 }),
-  preferences: preferencesSchema.default({ activeView: "canvas", mindmapRootId: null }),
+  preferences: preferencesSchema.default({
+    activeView: "canvas",
+    mindmapRootId: null,
+    whiteboardViewport: { x: 0, y: 0, zoom: 1 },
+  }),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -160,10 +180,22 @@ export function migrateDoc(input: unknown): unknown {
     const preferences = isRecord(next.preferences) ? next.preferences : {};
     next = {
       ...next,
-      schemaVersion: CURRENT_SCHEMA_VERSION,
+      schemaVersion: 2,
       preferences: {
         activeView: "canvas",
         mindmapRootId: null,
+        ...preferences,
+      },
+    };
+  }
+
+  if (version < 3) {
+    const preferences = isRecord(next.preferences) ? next.preferences : {};
+    next = {
+      ...next,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      preferences: {
+        whiteboardViewport: { x: 0, y: 0, zoom: 1 },
         ...preferences,
       },
     };

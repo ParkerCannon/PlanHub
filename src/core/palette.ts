@@ -36,6 +36,8 @@ export const TEXT_COLORS: ColorSwatch[] = [
   { id: "violet", name: "Violet", fill: "#a78bfa", stroke: "#a78bfa", text: "#a78bfa" },
 ];
 
+export const WHITEBOARD_COLORS = TEXT_COLORS;
+
 export const defaultShapeColor = SHAPE_COLORS[0];
 export const defaultStickyColor = STICKY_COLORS[0];
 export const defaultTextColor = TEXT_COLORS[0];

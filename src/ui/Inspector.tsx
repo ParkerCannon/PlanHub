@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { elementText } from "@/core/doc";
+import { elementText, isCanvasVisible, isWhiteboardElement } from "@/core/doc";
 import type { CanvasElement } from "@/core/types";
 import { useEditorStore } from "@/state/editorStore";
 import { elementIcon, elementLabel } from "@/ui/elementMeta";
@@ -23,7 +23,9 @@ import {
   SHAPE_COLORS,
   STICKY_COLORS,
   TEXT_COLORS,
+  WHITEBOARD_COLORS,
 } from "@/core/palette";
+import { HIGHLIGHTER_WIDTHS, PEN_WIDTHS } from "@/whiteboard/strokes";
 
 function Section({
   title,
@@ -373,49 +375,75 @@ function StructureSection({ el }: { el: CanvasElement }) {
 
 function EmptyState() {
   const doc = useEditorStore((state) => state.doc);
-  const elementCount = doc ? Object.keys(doc.elements).length : 0;
+  const activeView = useEditorStore(
+    (state) => state.doc?.preferences.activeView ?? "canvas",
+  );
+  const isWhiteboard = activeView === "whiteboard";
+  const elements = doc ? Object.values(doc.elements) : [];
+  const primaryCount = isWhiteboard
+    ? elements.filter(isWhiteboardElement).length
+    : elements.filter(isCanvasVisible).length;
   const edgeCount = doc ? Object.keys(doc.edges).length : 0;
+  const shortcuts = isWhiteboard
+    ? [
+        ["Pen", "P"],
+        ["Highlighter", "M"],
+        ["Eraser", "E"],
+        ["Select", "V"],
+        ["Pan", "H / Space"],
+        ["Whiteboard", "4"],
+        ["Canvas", "1"],
+        ["Mind map", "3"],
+        ["Undo", "Ctrl+Z"],
+      ]
+    : [
+        ["Quick capture", "N"],
+        ["Canvas view", "1"],
+        ["Outline panel", "2"],
+        ["Mind map", "3"],
+        ["Whiteboard", "4"],
+        ["Frame", "F"],
+        ["Sticky note", "S"],
+        ["Text", "T"],
+        ["Connector", "C"],
+        ["Pan", "Space"],
+        ["Frame selection", "Ctrl+G"],
+        ["Group", "Ctrl+Shift+G"],
+        ["Duplicate", "Ctrl+D"],
+        ["Undo", "Ctrl+Z"],
+      ];
   return (
     <div className="flex h-full flex-col">
       <Section title="Board">
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-[#232a36] bg-[#0e1219] px-3 py-3">
             <div className="text-lg font-semibold tabular-nums text-[#e6eaf2]">
-              {elementCount}
+              {primaryCount}
             </div>
-            <div className="text-[11px] text-[#6f7b8d]">Elements</div>
+            <div className="text-[11px] text-[#6f7b8d]">
+              {isWhiteboard ? "Marks" : "Elements"}
+            </div>
           </div>
           <div className="rounded-xl border border-[#232a36] bg-[#0e1219] px-3 py-3">
             <div className="text-lg font-semibold tabular-nums text-[#e6eaf2]">
-              {edgeCount}
+              {isWhiteboard ? "∞" : edgeCount}
             </div>
-            <div className="text-[11px] text-[#6f7b8d]">Connectors</div>
+            <div className="text-[11px] text-[#6f7b8d]">
+              {isWhiteboard ? "Drawing board" : "Connectors"}
+            </div>
           </div>
         </div>
       </Section>
-      <Section title="Select something">
+      <Section title={isWhiteboard ? "Whiteboard" : "Select something"}>
         <p className="text-xs leading-relaxed text-[#8b95a7]">
-          Click an element to edit its color, text and size. Drag on empty
-          canvas to select several at once.
+          {isWhiteboard
+            ? "Drag to draw with Pen or Highlighter. Use Select (V) to move marks, Eraser (E) to remove whole strokes, wheel to pan, and Ctrl+wheel to zoom."
+            : "Click an element to edit its color, text and size. Drag on empty canvas to select several at once."}
         </p>
       </Section>
       <Section title="Shortcuts">
         <ul className="space-y-1.5 text-[11px] text-[#8b95a7]">
-          {[
-            ["Quick capture", "N"],
-            ["Canvas view", "1"],
-            ["Outline panel", "2"],
-            ["Mind map", "3"],
-            ["Frame", "F"],
-            ["Sticky note", "S"],
-            ["Text", "T"],
-            ["Connector", "C"],
-            ["Pan", "Space"],
-            ["Frame selection", "Ctrl+G"],
-            ["Group", "Ctrl+Shift+G"],
-            ["Duplicate", "Ctrl+D"],
-            ["Undo", "Ctrl+Z"],
-          ].map(([label, key]) => (
+          {shortcuts.map(([label, key]) => (
             <li key={label} className="flex items-center justify-between gap-3">
               <span>{label}</span>
               <kbd className="rounded border border-[#232a36] bg-[#0e1219] px-1.5 py-0.5 font-mono text-[10px] text-[#c3ccda]">
@@ -450,13 +478,17 @@ export function Inspector() {
   if (!doc) return null;
 
   const isMindmap = activeView === "mindmap";
+  const isWhiteboard = activeView === "whiteboard";
 
   const elements = selectedElements
     .map((id) => doc.elements[id])
-    .filter((el) => el !== undefined);
+    .filter(
+      (el): el is CanvasElement =>
+        el !== undefined && (!isWhiteboard || isWhiteboardElement(el)),
+    );
   const single = elements.length === 1 ? elements[0] : null;
   const edge =
-    elements.length === 0 && selectedEdges.length === 1
+    !isWhiteboard && elements.length === 0 && selectedEdges.length === 1
       ? doc.edges[selectedEdges[0]]
       : undefined;
 
@@ -478,6 +510,94 @@ export function Inspector() {
     : single
       ? elementLabel(single)
       : `${elements.length} items selected`;
+
+  if (isWhiteboard) {
+    const stroke = single?.type === "stroke" ? single : null;
+    const widths =
+      stroke?.variant === "highlighter" ? HIGHLIGHTER_WIDTHS : PEN_WIDTHS;
+    return (
+      <aside className="hidden w-[288px] shrink-0 overflow-y-auto border-l border-[#1c222c] bg-[#0f131a] lg:block">
+        <div className="flex items-center gap-2 border-b border-[#1c222c] px-4 py-3.5">
+          <HeaderIcon size={16} className="text-[#5eead4]" />
+          <span className="text-sm font-medium text-[#e6eaf2]">
+            {headerLabel}
+          </span>
+        </div>
+        {stroke ? (
+          <>
+            <Section title="Ink color">
+              <Swatches
+                colors={WHITEBOARD_COLORS}
+                activeFill={stroke.color}
+                onPick={(swatch) => patch({ color: swatch.fill })}
+              />
+            </Section>
+            <Section title="Thickness">
+              <div className="flex gap-2">
+                {widths.map((width) => (
+                  <button
+                    key={width}
+                    type="button"
+                    onClick={() => patch({ strokeWidth: width })}
+                    className={[
+                      "flex h-8 flex-1 items-center justify-center rounded-lg border text-xs tabular-nums transition-colors",
+                      stroke.strokeWidth === width
+                        ? "border-[#5eead4]/40 bg-[#5eead4]/10 text-[#5eead4]"
+                        : "border-[#232a36] text-[#c3ccda] hover:bg-white/5",
+                    ].join(" ")}
+                  >
+                    {width}
+                  </button>
+                ))}
+              </div>
+            </Section>
+            <Section title="Opacity">
+              <div className="flex gap-2">
+                {[0.25, 0.5, 0.75, 1].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => patch({ opacity: value })}
+                    className={[
+                      "flex h-8 flex-1 items-center justify-center rounded-lg border text-xs tabular-nums transition-colors",
+                      Math.abs(stroke.opacity - value) < 0.01
+                        ? "border-[#5eead4]/40 bg-[#5eead4]/10 text-[#5eead4]"
+                        : "border-[#232a36] text-[#c3ccda] hover:bg-white/5",
+                    ].join(" ")}
+                  >
+                    {Math.round(value * 100)}%
+                  </button>
+                ))}
+              </div>
+            </Section>
+          </>
+        ) : null}
+        <ActionRow>
+          <ActionButton
+            label="Bring front"
+            icon={ArrowUpToLine}
+            onClick={bringToFront}
+          />
+          <ActionButton
+            label="Send back"
+            icon={ArrowDownToLine}
+            onClick={sendToBack}
+          />
+          <ActionButton
+            label="Duplicate"
+            icon={Copy}
+            onClick={duplicateSelection}
+          />
+          <ActionButton
+            label="Delete"
+            icon={Trash2}
+            onClick={deleteSelection}
+            danger
+          />
+        </ActionRow>
+      </aside>
+    );
+  }
 
   return (
     <aside className="hidden w-[288px] shrink-0 overflow-y-auto border-l border-[#1c222c] bg-[#0f131a] lg:block">
@@ -527,12 +647,14 @@ export function Inspector() {
           ) : null}
 
           {isMindmap ? (
-            single.type !== "sticky" && single.type !== "frame" ? (
+            single.type !== "sticky" &&
+            single.type !== "frame" &&
+            single.type !== "stroke" ? (
               <Section title="Topic">
                 <TopicTextEditor key={single.id} el={single} />
               </Section>
             ) : null
-          ) : single.type !== "frame" ? (
+          ) : single.type !== "frame" && single.type !== "stroke" ? (
             <Section title="Typography">
               <div className="space-y-2">
                 <FontSize
@@ -556,7 +678,7 @@ export function Inspector() {
                 ) : null}
               </div>
             </Section>
-          ) : (
+          ) : single.type === "frame" ? (
             <Section title="Frame title">
               <input
                 key={single.id}
@@ -572,7 +694,7 @@ export function Inspector() {
                 className="w-full rounded-lg border border-[#232a36] bg-[#0e1219] px-2.5 py-1.5 text-xs text-[#e6eaf2] outline-none placeholder:text-[#6f7b8d] focus:border-[#5eead4]/40"
               />
             </Section>
-          )}
+          ) : null}
 
           {!isMindmap ? (
             <Section title="Position & size">

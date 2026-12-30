@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { elementText } from "@/core/doc";
+import { elementText, isCanvasVisible } from "@/core/doc";
 import {
   buildForest,
   flattenForest,
@@ -266,7 +266,12 @@ function CanvasItems({ compact = false }: { compact?: boolean }) {
   const items = useMemo(() => {
     if (!doc) return [];
     return Object.values(doc.elements)
-      .filter((element) => !element.hierarchy && element.type !== "frame")
+      .filter(
+        (element) =>
+          isCanvasVisible(element) &&
+          !element.hierarchy &&
+          element.type !== "frame",
+      )
       .sort((a, b) => a.y - b.y || a.x - b.x);
   }, [doc]);
 

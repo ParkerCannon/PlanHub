@@ -8,6 +8,7 @@ export interface HierarchyRecordElement {
   id: ElementId;
   type?: string;
   z?: number;
+  scope?: string;
   hierarchy?: ElementHierarchy;
 }
 
@@ -96,11 +97,15 @@ export function canReparent(
   parentId: ElementId | null,
 ): boolean {
   const element = doc.elements[id];
-  if (!element || element.type === "frame") return false;
+  if (!element || element.type === "frame" || element.scope === "whiteboard") {
+    return false;
+  }
   if (parentId === null) return true;
   if (parentId === id) return false;
   const parent = doc.elements[parentId];
-  if (!parent || parent.type === "frame") return false;
+  if (!parent || parent.type === "frame" || parent.scope === "whiteboard") {
+    return false;
+  }
   return !createsCycle(doc, id, parentId);
 }
 
