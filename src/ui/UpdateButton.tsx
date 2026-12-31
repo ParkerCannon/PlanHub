@@ -12,14 +12,16 @@ import {
 import {
   checkForUpdates,
   getCurrentVersion,
+  installLatestRelease,
   openExternal,
   RELEASES_URL,
   type UpdateCheck,
 } from "@/data/updates";
+import { isTauri } from "@/data/storage";
 
 type State =
   | { phase: "idle" }
-  | { phase: "checking" }
+  | { phase: "running"; progress: string }
   | { phase: "done"; result: UpdateCheck };
 
 function titleFor(result: UpdateCheck): string {
@@ -58,15 +60,46 @@ export function UpdateButton() {
     };
   }, []);
 
-  const checking = state.phase === "checking";
+  const running = state.phase === "running";
   const result = state.phase === "done" ? state.result : null;
   const updateAvailable = result?.status === "available";
 
-  const runCheck = async () => {
-    if (checking) return;
-    setState({ phase: "checking" });
-    const next = await checkForUpdates();
-    setState({ phase: "done", result: next });
+  const run = async () => {
+    if (running) return;
+    setState({ phase: "running", progress: "Checking for updates…" });
+    const installed = await installLatestRelease((progress) => {
+      setState({ phase: "running", progress: progress.message });
+    });
+
+    if (installed.status === "browser-only") {
+      const check = await checkForUpdates();
+      setState({ phase: "done", result: check });
+      return;
+    }
+    if (installed.status === "error") {
+      setState({
+        phase: "done",
+        result: {
+          status: "error",
+          currentVersion,
+          url: installed.url,
+          message: installed.message,
+        },
+      });
+      return;
+    }
+
+    const version = installed.version ?? currentVersion;
+    setState({
+      phase: "done",
+      result: {
+        status: "current",
+        currentVersion: version,
+        latestVersion: version,
+        url: RELEASES_URL,
+        message: installed.message,
+      },
+    });
   };
 
   return (
@@ -74,36 +107,38 @@ export function UpdateButton() {
       <button
         type="button"
         onClick={() => {
-          if (result?.status === "available") {
+          if (result?.status === "available" && !isTauri) {
             void openExternal(result.url);
             return;
           }
-          void runCheck();
+          void run();
         }}
-        disabled={checking}
+        disabled={running}
         title={
-          result?.status === "available"
-            ? `Download PlanHub v${result.latestVersion}`
-            : "Check GitHub for a newer release"
+          running
+            ? state.progress
+            : result?.status === "available" && !isTauri
+              ? `Download PlanHub v${result.latestVersion}`
+              : "Download and install the latest GitHub release"
         }
         className={[
           "flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
           updateAvailable
             ? "border-[#5eead4]/50 bg-[#5eead4]/10 text-[#5eead4] hover:bg-[#5eead4]/15"
             : "border-[#232a36] bg-[#11151d] text-[#c3ccda] hover:border-[#5eead4]/40 hover:text-[#e6eaf2]",
-          checking ? "cursor-wait opacity-80" : "",
+          running ? "cursor-wait opacity-90" : "",
         ].join(" ")}
       >
-        {checking ? (
+        {running ? (
           <Loader2 size={16} className="animate-spin" />
         ) : updateAvailable ? (
           <Download size={16} />
         ) : (
           <RefreshCw size={16} />
         )}
-        <span>
-          {checking
-            ? "Checking…"
+        <span className="max-w-52 truncate">
+          {running
+            ? state.progress
             : updateAvailable
               ? `Update to v${result?.latestVersion}`
               : "Check for updates"}
@@ -124,6 +159,11 @@ export function UpdateButton() {
               <p className="mt-1 text-xs leading-relaxed text-[#8b95a7]">
                 {result.message}
               </p>
+              {result.status === "available" && !isTauri ? (
+                <p className="mt-1 text-[11px] text-[#6f7b8d]">
+                  Automatic install is available in the desktop app.
+                </p>
+              ) : null}
               <div className="mt-3 flex items-center gap-2">
                 <button
                   type="button"

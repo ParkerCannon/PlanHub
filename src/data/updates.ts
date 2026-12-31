@@ -1,3 +1,4 @@
+import { errorMessage } from "@/core/errors";
 import {
   compareVersions,
   isNewerVersion,
@@ -143,6 +144,113 @@ export async function checkForUpdates(): Promise<UpdateCheck> {
     url: RELEASES_URL,
     message: "GitHub could not be reached. Check your connection and try again.",
   };
+}
+
+export interface InstallProgress {
+  phase: "checking" | "downloading" | "installing" | "restarting";
+  percent?: number;
+  version?: string;
+  message: string;
+}
+
+export interface InstallResult {
+  status: "installed" | "current" | "browser-only" | "error";
+  version?: string;
+  message: string;
+  url: string;
+}
+
+/**
+ * Download, verify and install the latest signed release in the desktop app.
+ * The browser preview cannot install native binaries, so it reports that and
+ * lets the caller fall back to the releases page.
+ */
+export async function installLatestRelease(
+  onProgress?: (progress: InstallProgress) => void,
+): Promise<InstallResult> {
+  if (!isTauri) {
+    return {
+      status: "browser-only",
+      url: RELEASES_URL,
+      message:
+        "Automatic installation is available in the PlanHub desktop app. Open the releases page to download the installer.",
+    };
+  }
+
+  onProgress?.({ phase: "checking", message: "Checking for a newer release…" });
+  try {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const update = await check();
+    if (!update) {
+      const current = await getCurrentVersion();
+      return {
+        status: "current",
+        version: current,
+        url: RELEASES_URL,
+        message: `PlanHub v${current} is the latest release.`,
+      };
+    }
+
+    let downloaded = 0;
+    let contentLength = 0;
+    const version = update.version;
+
+    onProgress?.({
+      phase: "downloading",
+      version,
+      percent: 0,
+      message: `Downloading PlanHub v${version}…`,
+    });
+    await update.downloadAndInstall((event) => {
+      if (event.event === "Started") {
+        contentLength = event.data.contentLength ?? 0;
+      } else if (event.event === "Progress") {
+        downloaded += event.data.chunkLength;
+        const percent =
+          contentLength > 0
+            ? Math.min(99, Math.round((downloaded / contentLength) * 100))
+            : undefined;
+        onProgress?.({
+          phase: "downloading",
+          version,
+          percent,
+          message: `Downloading PlanHub v${version}${percent === undefined ? "…" : ` · ${percent}%`}`,
+        });
+      } else if (event.event === "Finished") {
+        onProgress?.({
+          phase: "installing",
+          version,
+          message: `Installing PlanHub v${version}…`,
+        });
+      }
+    });
+
+    onProgress?.({
+      phase: "restarting",
+      version,
+      message: `Installed PlanHub v${version}. Restarting…`,
+    });
+    // Windows exits the app when launching its installer; macOS/Linux need
+    // an explicit relaunch to start the newly installed bundle.
+    try {
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+    } catch {
+      // The installer may have already restarted or terminated the process.
+    }
+    return {
+      status: "installed",
+      version,
+      url: RELEASES_URL,
+      message: `PlanHub v${version} is installed and restarting now.`,
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      url: RELEASES_URL,
+      message: `Could not install the update: ${errorMessage(error, "Please try again or download it from GitHub.")}`,
+    };
+  }
 }
 
 export async function openExternal(url: string): Promise<void> {

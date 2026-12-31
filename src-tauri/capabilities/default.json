@@ -11,6 +11,8 @@
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
     "fs:allow-write-file",
-    "opener:default"
+    "opener:default",
+    "process:default",
+    "updater:default"
   ]
 }

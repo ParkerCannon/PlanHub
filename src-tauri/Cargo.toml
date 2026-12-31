@@ -1,6 +1,6 @@
 [package]
 name = "planhub"
-version = "0.2.0"
+version = "0.2.1"
 description = "A local-first thinking workspace"
 authors = ["Parker Cannon"]
 edition = "2021"
@@ -19,5 +19,7 @@ tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -77,8 +77,8 @@ outline, mind map, board, table, timeline, diagram.
 **App**
 
 - Board library with search, creation, deletion and inline rename
-- One-click update check against GitHub releases, with a download link when a
-  newer version is published
+- One-click automatic download, signature verification and installation of the
+  latest desktop release (browser preview opens the releases page instead)
 - JSON import/export with native file dialogs in the desktop app and a
   download/file-picker fallback in the browser
 - **Export PNG** — render the active view to a `.png` with the floating button:
@@ -152,12 +152,31 @@ npm run tauri build    # native installer/bundle
 
 ### Updates
 
-Press **Check for updates** in the board library. PlanHub compares the running
-version with the latest GitHub release and, when a newer version exists, offers
-a button that opens the release download page. The check is read-only — nothing
-is downloaded or installed automatically, and PlanHub still works fully
-offline. When no release exists yet it says so and offers a link to the
-releases page.
+Press **Check for updates** in the board library. In the desktop app it checks
+the signed `latest.json` feed on the newest GitHub release and, when a newer
+version exists, **automatically downloads, verifies and installs it**, then
+restarts PlanHub — showing download progress while it runs. Nothing is
+downloaded or installed unless you press the button, and PlanHub still works
+fully offline. In the browser preview (which cannot install native binaries),
+the button checks GitHub releases and opens the download page instead.
+
+### Publishing an auto-installable release
+
+1. Generate a minisign keypair once with
+   `npm run tauri signer generate -- -w ~/.tauri/planhub.key` and keep the
+   private key and password safe (also store them as the
+   `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` GitHub
+   secrets). **Never commit the private key.**
+2. Commit the generated public key under `plugins.updater.pubkey` in
+   `src-tauri/tauri.conf.json`.
+3. Build with the signing key:
+   `TAURI_SIGNING_PRIVATE_KEY=... TAURI_SIGNING_PRIVATE_KEY_PASSWORD=... npm run tauri build`.
+4. Generate the feed with `node scripts/release-manifest.mjs latest.json` and
+   upload `latest.json` together with the signed installers to the GitHub
+   release matching the package version.
+
+The updater verifies each installer's minisign signature against the public
+key baked into the app before installing anything.
 
 ## Keyboard shortcuts
 
